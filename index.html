@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<!-- viewport-fit=cover so the safe-area insets the tab bar reads are non-zero
+		     once the app is installed and runs without browser chrome. -->
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="theme-color" content="#080A12" />
+		<link rel="manifest" href="/manifest.webmanifest" />
+		<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+		<meta name="apple-mobile-web-app-title" content="ave" />
+		<link href="/_app/immutable/entry/start.tRLIM0Zu.js" rel="modulepreload">
+		<link href="/_app/immutable/chunks/DnlNXv3B.js" rel="modulepreload">
+		<link href="/_app/immutable/chunks/CQHmX-MY.js" rel="modulepreload">
+		<link href="/_app/immutable/chunks/Dhtis4mF.js" rel="modulepreload">
+		<link href="/_app/immutable/entry/app.DWAc3iK2.js" rel="modulepreload">
+		<link href="/_app/immutable/chunks/DsnmJJEf.js" rel="modulepreload">
+		<link href="/_app/immutable/chunks/Ch9-GttZ.js" rel="modulepreload">
+		<link href="/_app/immutable/chunks/BmJmZh1X.js" rel="modulepreload">
+		<link href="/_app/immutable/chunks/4ELTWF2x.js" rel="modulepreload">
+		<link href="/_app/immutable/chunks/BlOmwIWr.js" rel="modulepreload">
+		
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">
+			<script>
+				{
+					__sveltekit_14h5qp = {
+						base: ""
+					};
+
+					const element = document.currentScript.parentElement;
+
+					Promise.all([
+						import("/_app/immutable/entry/start.tRLIM0Zu.js"),
+						import("/_app/immutable/entry/app.DWAc3iK2.js")
+					]).then(([kit, app]) => {
+						kit.start(app, element);
+					});
+
+					if ('serviceWorker' in navigator) {
+						addEventListener('load', function () {
+							navigator.serviceWorker.register('/service-worker.js');
+						});
+					}
+				}
+			</script>
+		</div>
+	</body>
+</html>
