@@ -1,0 +1,1 @@
+import{D as n,E as r,F as d}from"./CUs3-OOJ.js";const e=new Set;async function l(t){if(!(!t||e.has(t))){e.add(t);try{(await r(t)).forEach((s,a)=>{const c={weight:s.weight,style:s.style};document.fonts.add(new FontFace(t,`url("${d(t,a)}")`,c))})}catch{e.delete(t)}}}let o=!1;async function f(){if(!o){o=!0;try{for(const t of await n())l(t)}catch{o=!1}}}export{f as a,l};

@@ -1,0 +1,1 @@
+import"./DsnmJJEf.js";import{s as r,r as a}from"./CfmpsGFX.js";import{I as p}from"./CUs3-OOJ.js";const s={name:"captions",size:24,node:[["rect",{width:"18",height:"14",x:"3",y:"5",rx:"2",ry:"2"}],["path",{d:"M7 15h4m4 0h2M7 11h2m4 0h4"}]],aliases:["subtitles"]};s.node;function h(t,o){let e=a(o,["$$slots","$$events","$$legacy"]);p(t,r(()=>e,{get icon(){return s}}))}export{h as C};
