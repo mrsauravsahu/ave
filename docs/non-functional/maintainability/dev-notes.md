@@ -6,8 +6,9 @@ Conventions and traps, learned the hard way.
   so it restarts itself on a server change); `npm --prefix src/server start` is the
   same thing without the watcher. Vite on :5173 serves `src/ui/src` live and proxies
   `/api`. `src/ui/build/` is the built UI (`cd src/ui && npm run build`); the installed PWA
-  is GitHub Pages and only changes on `npm run publish` (force-pushes gh-pages to
-  mrsauravsahu/ave; ask first).
+  is GitHub Pages and changes on `npm run publish` (force-pushes gh-pages to
+  mrsauravsahu/ave; ask first), which `.github/workflows/publish-ui.yml` also
+  runs for every push to main that touches `src/ui/`.
 - **Storybook**: `cd src/ui && npm run storybook` (:6006); `npm run build-storybook`
   writes the gitignored `src/ui/storybook-static/`. Stories live in
   `src/ui/src/lib/stories/`, one `*.stories.ts` plus a small `*Demo.svelte` wrapper
