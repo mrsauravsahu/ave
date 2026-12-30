@@ -212,6 +212,7 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 - TODO: Profile the phone UI jank (frame-time overlay, DevTools profile)
 - TODO: Tune the web editor on the phone (rAF playhead, virtualized timeline, split components)
 - TODO: Native Android editor UI (Kotlin + Compose APK, ExoPlayer + GL LUT)
+- TODO: A light version that works without a server
 
 ## Non-functional
 

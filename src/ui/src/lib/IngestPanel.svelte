@@ -11,6 +11,7 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import { onDestroy, onMount } from 'svelte';
+	import { useConnection } from '$lib/connection.svelte';
 	import {
 		getIngestConfig,
 		getInbox,
@@ -24,6 +25,8 @@
 		type QuarantineItem,
 		type StageRun
 	} from '$lib/api';
+
+	const connection = useConnection();
 
 	// The ingestor is not a separate app: this is the same UI, reading the same
 	// media root the stages write to. The /ingest page shows it.
@@ -78,6 +81,10 @@
 	}
 
 	async function refresh() {
+		if (!connection.online) {
+			loaded = true;
+			return;
+		}
 		try {
 			const [inbox, active] = await Promise.all([
 				getInbox(),
@@ -161,7 +168,7 @@
 	}
 
 	onMount(async () => {
-		config = await getIngestConfig().catch(() => null);
+		if (connection.online) config = await getIngestConfig().catch(() => null);
 		await refresh();
 	});
 </script>
@@ -169,7 +176,7 @@
 <section>
 	<div class="mt-4 mb-2 flex items-center justify-between gap-2">
 		<h2 class="text-xs font-bold tracking-wider text-muted-foreground uppercase">Waiting to ingest</h2>
-		<Button variant="ghost" size="xs" onclick={() => { pollError = false; error = ''; refresh(); }}><RefreshCw size={12} /> Refresh</Button>
+		<Button variant="ghost" size="xs" disabled={!connection.online} onclick={() => { pollError = false; error = ''; refresh(); }}><RefreshCw size={12} /> Refresh</Button>
 	</div>
 
 	{#if config && !config.available}
@@ -193,8 +200,14 @@
 	{/if}
 
 	{#if loaded && pairs.length === 0}
-		<EmptyState icon={Inbox} title="Nothing waiting" description="Copy footage into the folder above, then refresh.">
-			<Button variant="outline" onclick={() => { pollError = false; error = ''; refresh(); }}><RefreshCw size={14} /> Refresh</Button>
+		<EmptyState
+			icon={Inbox}
+			title="Nothing waiting"
+			description={connection.online
+				? 'Copy footage into the folder above, then refresh.'
+				: 'Footage copied from a camera card to your server shows up here.'}
+		>
+			<Button variant="outline" disabled={!connection.online} onclick={() => { pollError = false; error = ''; refresh(); }}><RefreshCw size={14} /> Refresh</Button>
 		</EmptyState>
 	{:else}
 		<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

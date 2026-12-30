@@ -18,8 +18,11 @@
 	import ReelSettings from '$lib/ReelSettings.svelte';
 	import { addAccount, getLibrarySettings, saveLibrarySettings, type LibrarySettings } from '$lib/api';
 	import { servers, activeServer, aiEnabled, activeDevice, connectServer, addServer, removeServer, testServer, normalizeUrl, initServers } from '$lib/servers.svelte';
+	import { useConnection } from '$lib/connection.svelte';
 	import { canKeepProxies, dropAllProxies, keptBytes } from '$lib/device-proxies';
 	import { deviceOrigin, getDeviceInfo, setDeviceOrigin, type DeviceInfo } from '$lib/api';
+
+	const connection = useConnection();
 
 	let input = $state('');
 	let adding = $state(false);
@@ -292,9 +295,9 @@
 				<form class="flex items-end gap-2" onsubmit={createAccount}>
 					<label class="flex w-full flex-col gap-1">
 						<span class="mb-1 block text-xs">Add an account</span>
-						<Input class="w-full font-mono" type="text" autocapitalize="none" placeholder="my_channel" bind:value={newAccount} />
+						<Input class="w-full font-mono" type="text" autocapitalize="none" placeholder="my_channel" bind:value={newAccount} disabled={!connection.online} />
 					</label>
-					<Button type="submit" disabled={addingAccount || !newAccount.trim()}>
+					<Button type="submit" disabled={addingAccount || !newAccount.trim() || !connection.online}>
 						{#if addingAccount}<Spinner class="size-3.5" />{:else}<Plus size={14} />{/if}
 						Add
 					</Button>

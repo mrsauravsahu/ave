@@ -8,7 +8,8 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import '../app.css';
 	import { page } from '$app/state';
-	import { activeServer, aiEnabled, initServers } from '$lib/servers.svelte';
+	import { aiEnabled, initServers } from '$lib/servers.svelte';
+	import { provideConnection } from '$lib/connection.svelte';
 	import { header } from '$lib/header.svelte';
 	import AccountSwitcher from '$lib/AccountSwitcher.svelte';
 	import FullscreenButton from '$lib/FullscreenButton.svelte';
@@ -36,18 +37,20 @@
 	]);
 
 	const isSettings = $derived(page.url.pathname === '/settings');
+	const isConnect = $derived(page.url.pathname === '/connect');
 
-	// With no server answering there is nothing to show on any screen but
-	// Settings: the tabs disappear and every other route offers to connect one.
+	// Without a server the tabs still open, empty and with what needs one disabled,
+	// so a visitor can look around. A screen further in has nothing to show, so it
+	// offers to connect instead.
 	// A server that has answered before is trusted while it is asked again, so a
 	// returning user does not wait on every load.
-	const server = $derived(activeServer());
-	const unreachable = $derived(!server || server.status === 'fail');
-	const connecting = $derived(!!server && server.status === null && !server.app);
-	const hasServer = $derived(!unreachable && !connecting);
-	const isTop = $derived(hasServer && TABS.some((t) => t.href === page.url.pathname));
+	const connection = provideConnection();
+	const isTop = $derived(TABS.some((t) => t.href === page.url.pathname));
+	const needsServer = $derived(!connection.online && !connection.connecting && !isTop && !isSettings && !isConnect);
+	// The connect screen is the setup itself, so it needs no reminder.
+	const showSetup = $derived(!connection.online && !connection.connecting && !isConnect && !needsServer);
 	// The editor fills the screen with its own bar; without a server it is not there.
-	const isEditor = $derived(hasServer && page.url.pathname.endsWith('/editor'));
+	const isEditor = $derived(connection.online && page.url.pathname.endsWith('/editor'));
 
 	const backHref = $derived(
 		isEditor ? `/project/${page.params.name}`
@@ -69,7 +72,7 @@
 	     stacked over it took height from the preview and the timeline. -->
 	{#if !isEditor}
 	<header class="flex w-full items-center z-10 min-h-0 shrink-0 gap-2 border-b border-border bg-background px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-		{#if hasServer && !isTop && !isSettings}
+		{#if !isTop && !isSettings}
 			<Button variant="ghost" size="icon" href={backHref} aria-label="Back"><ArrowLeft size={18} /></Button>
 		{/if}
 		<a href="/" class="flex flex-col leading-none" aria-label="ave — home">
@@ -78,22 +81,18 @@
 		</a>
 		<!-- Pushes the tabs and the settings gear to the right on every page. -->
 		<span class="flex-1"></span>
-		{#if hasServer && header.action}
+		{#if header.action}
 			<div class="hidden md:flex">{@render header.action()}</div>
 		{/if}
 		{#if isTop || isSettings}
-			{#if hasServer}
-				<nav class="hidden items-center gap-1 md:flex">
-					{#each TABS as tab}
-						<Button variant={page.url.pathname === tab.href ? 'secondary' : 'ghost'} href={tab.href}>
-								<tab.icon size={14} /> {tab.label}</Button>
-					{/each}
-				</nav>
-			{/if}
+			<nav class="hidden items-center gap-1 md:flex">
+				{#each TABS as tab}
+					<Button variant={page.url.pathname === tab.href ? 'secondary' : 'ghost'} href={tab.href}>
+						<tab.icon size={14} /> {tab.label}</Button>
+				{/each}
+			</nav>
 		{/if}
-		{#if hasServer}
-			<AccountSwitcher />
-		{/if}
+		<AccountSwitcher />
 		{#if !isEditor}<FullscreenButton />{/if}
 		{#if !isEditor}
 		<Button variant={isSettings ? 'secondary' : 'ghost'} size="icon" href="/settings" aria-label="Settings" title="Settings">
@@ -112,21 +111,38 @@
 		     bottom of this box, so it stays above the tab bar however tall that is. -->
 		<div class="relative flex min-h-0 flex-1 flex-col">
 			<div class="min-h-0 flex-1 overflow-y-auto">
-				<main class="mx-auto w-full max-w-[75rem] px-4 py-4 sm:px-6 lg:px-8 2xl:max-w-[96rem]">
-					{#if isSettings}
+				<!-- The connect screen centres itself in the whole height; other pages start at the top. -->
+				<main class="mx-auto w-full max-w-[75rem] px-4 py-4 sm:px-6 lg:px-8 2xl:max-w-[96rem] {needsServer || isConnect ? 'flex min-h-full flex-col' : ''}">
+					{#if isSettings || isConnect}
 						{@render children()}
-					{:else if connecting}
+					{:else if connection.connecting}
 						<p class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground" role="status">
 							<Spinner class="size-4" /> Looking for your ave server…
 						</p>
-					{:else if unreachable}
+					{:else if needsServer}
 						<ConnectServer />
 					{:else}
-						{#if aiEnabled()}<AccountDescriptionAsk />{/if}
-						{@render children()}
+						{#if connection.online && aiEnabled()}<AccountDescriptionAsk />{/if}
+						<!-- A page loads its data as it opens, so it opens again if the server comes or goes. -->
+						{#key connection.online}
+							{@render children()}
+						{/key}
 					{/if}
 				</main>
 			</div>
+		</div>
+	{/if}
+
+	<!-- Stays at the bottom, above the tab bar, until a server answers. With no tab
+	     bar under it, it has to clear the home indicator itself. -->
+	{#if showSetup}
+		<div
+			class="flex shrink-0 items-center gap-3 border-t border-border bg-muted px-4 pt-2 text-sm {isTop
+				? 'pb-2 md:pb-[max(0.5rem,env(safe-area-inset-bottom))]'
+				: 'pb-[max(0.5rem,env(safe-area-inset-bottom))]'}"
+		>
+			<span class="min-w-0 flex-1">Set up your server to upload and edit.</span>
+			<Button size="sm" href="/connect">Set up server</Button>
 		</div>
 	{/if}
 

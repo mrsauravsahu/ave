@@ -1432,6 +1432,13 @@ ave installed on an Android phone: up to date, able to save files, and on a conn
 - **Gate:** the editor on a 390 px screen next to the Edits screenshots, and
   `.tests/layer-sheet.spec.mjs`, `.tests/trim-handles.spec.mjs` still pass.
 
+## 9.11 A light version that works without a server (P3) [new]
+- **Why:** with no server the app only shows its screens; a visitor cannot try
+  anything. The owner wants a light version that does things on its own, later.
+- **Done when:** with no server connected, a person can do a first small edit in
+  the browser and keep the result. Which actions make the cut is still to be
+  decided.
+
 ---
 
 # Epic 10: Self-hosted processing

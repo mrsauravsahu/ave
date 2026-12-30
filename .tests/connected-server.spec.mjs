@@ -34,10 +34,11 @@ test('one server is connected at a time, and Off connects to none', async ({ pag
   const asked = [];
   page.on('request', (r) => { if (/\/api\//.test(r.url()) && !r.url().includes('/api/device')) asked.push(r.url()); });
   await page.goto('/projects');
-  await expect(page.getByText('Connect your ave server')).toBeVisible();
+  await expect(page.getByText('No projects yet')).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(asked).toEqual([]);
 
+  await page.getByRole('link', { name: 'Set up server' }).click();
   await page.getByRole('link', { name: 'Saved servers in Settings' }).click();
   await expect(off).toBeChecked();
   await origin.click();
@@ -49,12 +50,12 @@ test('one server is connected at a time, and Off connects to none', async ({ pag
   await expect(other).not.toBeChecked();
 });
 
-test('with no server answering, a screen offers to connect one', async ({ page }) => {
+test('with no server answering, the tabs open, server actions are off and setup is offered', async ({ page }) => {
   await page.route('**/api/health', (route) => route.fulfill({ status: 404, body: '' }));
   await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Upload clips' }).first()).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'Projects' }).first()).toBeVisible();
+  await page.getByRole('link', { name: 'Set up server' }).click();
+  await expect(page).toHaveURL(/\/connect$/);
   await expect(page.getByText('Connect your ave server')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Projects' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Upload clips' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await expect(page.getByText('AVE servers')).toBeVisible();
 });
