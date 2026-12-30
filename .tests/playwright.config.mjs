@@ -1,14 +1,14 @@
-import { defineConfig, devices } from '@playwright/test';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { defineConfig, devices } from '@playwright/test'
+import path from 'path'
+import { fileURLToPath } from 'url'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // The tests run their own API and UI on ports of their own, so they always
 // exercise the checked-out code (the API does not reload on change) and never
 // touch the dev servers on 3000 and 5173.
-const API_PORT = process.env.AVE_TEST_API_PORT ?? '3100';
-const UI_PORT = process.env.AVE_TEST_UI_PORT ?? '5174';
+const API_PORT = process.env.AVE_TEST_API_PORT ?? '3100'
+const UI_PORT = process.env.AVE_TEST_UI_PORT ?? '5174'
 
 export default defineConfig({
   testDir: '.',
@@ -48,4 +48,4 @@ export default defineConfig({
       stderr: 'pipe',
     },
   ],
-});
+})
