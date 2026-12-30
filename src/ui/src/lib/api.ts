@@ -799,14 +799,24 @@ export interface EditorClip {
   tracked?: TrackedBlur
 }
 
-/** A box on one frame of the footage, in fractions of the picture, at second `t` of it. */
+/** Rings of [x, y] in fractions of the picture; a ring inside another is a hole. */
+export type Outline = [number, number][][]
+
+/** What was selected on one frame of the footage, at second `t` of it, with the box around it. */
 export interface TrackSeed {
   t: number
   x: number
   y: number
   w: number
   h: number
+  outline?: Outline
 }
+
+/** One tap or circled area on a frame, added to `outline` or taken away from it. */
+export type SelectStep = { source: string; t: number; add: boolean; outline: Outline } & (
+  | { point: [number, number] }
+  | { loop: [number, number][] }
+)
 
 export interface TrackRequest {
   source: string
@@ -814,7 +824,7 @@ export interface TrackRequest {
   end: number
   seeds: TrackSeed[]
   blur: number
-  shape: 'rect' | 'ellipse'
+  shape: 'rect' | 'ellipse' | 'outline'
 }
 
 /** What made a clip's blurred copy: `source` is the footage it was made from. */
@@ -2364,6 +2374,17 @@ export async function freezeFrame(
 
 const tracksUrl = (project: string, id = '') =>
   `${base}/${encodeURIComponent(project)}/tracks${id ? `/${encodeURIComponent(id)}` : ''}`
+
+/** The selection after one tap or circle, worked out by the server's model. */
+export async function selectArea(project: string, step: SelectStep, signal?: AbortSignal): Promise<Outline> {
+  const { outline } = await json<{ outline: Outline }>(tracksUrl(project, 'select'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(step),
+    signal,
+  })
+  return outline
+}
 
 export async function startTrack(project: string, request: TrackRequest): Promise<TrackJob> {
   return json(tracksUrl(project), {

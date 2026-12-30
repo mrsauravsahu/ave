@@ -6,15 +6,19 @@
   import Play from '@lucide/svelte/icons/play'
   import Pause from '@lucide/svelte/icons/pause'
   import X from '@lucide/svelte/icons/x'
+  import Undo2 from '@lucide/svelte/icons/undo-2'
+  import Redo2 from '@lucide/svelte/icons/redo-2'
+  import CirclePlus from '@lucide/svelte/icons/circle-plus'
+  import CircleMinus from '@lucide/svelte/icons/circle-minus'
   /**
-   * Blur something that moves through a clip. The user outlines it on one frame
-   * and confirms it, then the server tracks it and writes a blurred copy of the
-   * video, which they check here before the clip uses it. Where the box slid off,
-   * another one from that moment fixes it.
+   * Blur something that moves through a clip. The user taps or circles it on one
+   * frame, sees it lit and outlined, and adds to or takes from the selection
+   * until it is right. The server then tracks it and writes a blurred copy of
+   * the video, which they check here before the clip uses it. Where the blur
+   * slid off, selecting again from that moment fixes it.
    */
   import * as api from '$lib/api'
-  import TrackBox from '$lib/TrackBox.svelte'
-  import type { Box } from '$lib/crop-box'
+  import TrackSelection from '$lib/TrackSelection.svelte'
 
   interface Props {
     project: string
@@ -38,23 +42,28 @@
   // svelte-ignore state_referenced_locally
   const saved = clip.tracked?.seeds.filter((s) => s.t >= start && s.t <= end) ?? []
 
+  const FRAMES = 10
+  const step = (end - start) / FRAMES
+  // svelte-ignore state_referenced_locally
+  const strip = api.publicFileFilmChunkUrl(project, footage, start + step / 2, step, FRAMES)
+
   let seeds = $state<api.TrackSeed[]>(saved)
-  // The blurred copy being checked; '' while boxing the footage.
+  // The blurred copy being checked; '' while selecting on the footage.
   // svelte-ignore state_referenced_locally
   let copy = $state(clip.tracked && saved.length ? clip.source : '')
-  let box = $state<Box>({ x: 0.4, y: 0.4, width: 0.2, height: 0.2 })
+  // Each tap or circle makes a new selection, on the frame it was made on.
+  let history = $state<{ t: number; outline: api.Outline }[]>([])
+  let at = $state(-1)
+  let add = $state(true)
+  let selecting = $state<AbortController | null>(null)
   // svelte-ignore state_referenced_locally
   let blur = $state(clip.tracked?.blur ?? 30)
-  // svelte-ignore state_referenced_locally
-  let shape = $state<'rect' | 'ellipse'>(clip.tracked?.shape ?? 'rect')
   let videoEl = $state<HTMLVideoElement | null>(null)
-  let aspect = $state('16 / 9')
+  let ratio = $state(16 / 9)
   let time = $state(start)
   let playing = $state(false)
   let job = $state<api.TrackJob | null>(null)
   let working = $state(false)
-  // The outline is held still on its frame until the user says it is the right one.
-  let confirming = $state(false)
   let error = $state('')
   let lost = $state<[number, number][]>([])
   // The copy's own proxy is made after the copy; until then its file plays.
@@ -62,33 +71,45 @@
   let closed = false
 
   const src = $derived(copy ? copyProxy || api.publicFileUrl(project, copy) : srcOf(footage))
-  const clock = (t: number) => `${(t - start).toFixed(1)} s`
+  const current = $derived(at >= 0 ? history[at] : null)
+  // A selection is only of its own frame.
+  const here = $derived(current !== null && Math.abs(current.t - time) < 0.03)
+  const selected = $derived(here && current && current.outline.length ? current.outline : [])
+  const elsewhere = $derived(current !== null && current.outline.length > 0 && !here)
+  const clock = (t: number) => {
+    const s = Math.max(0, t - start)
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`
+  }
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
   function onMeta() {
     if (!videoEl) return
-    if (videoEl.videoWidth && videoEl.videoHeight) aspect = `${videoEl.videoWidth} / ${videoEl.videoHeight}`
+    if (videoEl.videoWidth && videoEl.videoHeight) ratio = videoEl.videoWidth / videoEl.videoHeight
     videoEl.currentTime = time
   }
 
   function seek(t: number) {
+    selecting?.abort()
     videoEl?.pause()
-    time = t
-    if (videoEl) videoEl.currentTime = t
+    time = Math.min(Math.max(t, start), end)
+    if (videoEl) videoEl.currentTime = time
   }
 
-  /** Hold the frame on screen: tracking starts from exactly what the outline is seen on. */
-  function confirm() {
-    if (!videoEl) return
-    videoEl.pause()
-    time = Math.min(Math.max(videoEl.currentTime, start), end)
-    error = ''
-    confirming = true
+  function scrubStrip(e: PointerEvent) {
+    if (working) return
+    const bar = e.currentTarget as HTMLElement
+    const area = bar.getBoundingClientRect()
+    const to = (ev: PointerEvent) => seek(start + ((ev.clientX - area.left) / area.width) * (end - start))
+    bar.setPointerCapture(e.pointerId)
+    bar.onpointermove = to
+    bar.onpointerup = bar.onpointercancel = () => (bar.onpointermove = null)
+    to(e)
   }
 
   function toggle() {
     if (!videoEl) return
     if (playing) return videoEl.pause()
+    selecting?.abort()
     if (time >= end - 0.05) videoEl.currentTime = start
     videoEl.play().catch(() => {})
   }
@@ -108,28 +129,72 @@
     }
   }
 
+  function push(t: number, outline: api.Outline) {
+    history = [...history.slice(0, at + 1), { t, outline }]
+    at = history.length - 1
+  }
+
+  /** One tap or circle on the frame on screen. */
+  async function select(gesture: { point: [number, number] } | { loop: [number, number][] }) {
+    if (!videoEl || selecting) return
+    // Hold the frame: the selection and the tracking start from exactly what is seen.
+    videoEl.pause()
+    time = Math.min(Math.max(videoEl.currentTime, start), end)
+    const t = time
+    const before = selected
+    // Nothing to take away from yet.
+    if (!add && !before.length) return
+    const abort = new AbortController()
+    selecting = abort
+    error = ''
+    try {
+      const request = { source: footage, t, add, outline: $state.snapshot(before), ...gesture }
+      const outline = await api.selectArea(project, request, abort.signal)
+      if (!abort.signal.aborted) push(t, outline)
+    } catch (e) {
+      if (!abort.signal.aborted) error = e instanceof Error ? e.message : String(e)
+    } finally {
+      if (selecting === abort) selecting = null
+    }
+  }
+
+  function goTo(i: number) {
+    at = i
+    if (history[i]) seek(history[i].t)
+  }
+
+  /** The seed for a selection: its outline and the box around it. */
+  function seedOf(t: number, outline: api.Outline): api.TrackSeed {
+    const xs = outline.flat().map((p) => p[0])
+    const ys = outline.flat().map((p) => p[1])
+    const x = Math.min(...xs)
+    const y = Math.min(...ys)
+    return { t, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y, outline }
+  }
+
   async function run() {
-    const seed = { t: time, x: box.x, y: box.y, w: box.width, h: box.height }
-    // A box drawn on a frame that already has one replaces it.
-    const next = [...seeds.filter((s) => Math.abs(s.t - time) > 0.05), seed]
+    if (!current || !selected.length) return
+    const seed = seedOf(current.t, $state.snapshot(current.outline))
+    // A selection made on a frame that already has one replaces it.
+    const next = [...seeds.filter((s) => Math.abs(s.t - seed.t) > 0.05), seed]
     working = true
-    confirming = false
     error = ''
     job = null
     try {
-      let current = await api.startTrack(project, { source: footage, start, end, seeds: next, blur, shape })
-      job = current
-      while (current.state === 'queued' || current.state === 'running') {
-        if (closed) return void api.cancelTrack(project, current.id)
+      const request = { source: footage, start, end, seeds: next, blur, shape: 'outline' as const }
+      let state = await api.startTrack(project, request)
+      job = state
+      while (state.state === 'queued' || state.state === 'running') {
+        if (closed) return void api.cancelTrack(project, state.id)
         await sleep(700)
-        job = current = await api.getTrack(project, current.id)
+        job = state = await api.getTrack(project, state.id)
       }
-      if (current.state === 'failed' || !current.file) throw new Error(current.error || 'Tracking failed')
+      if (state.state === 'failed' || !state.file) throw new Error(state.error || 'Tracking failed')
       seeds = next
-      lost = current.lost ?? []
+      lost = state.lost ?? []
       copyProxy = ''
-      copy = current.file
-      followCopyProxy(current.file)
+      copy = state.file
+      followCopyProxy(state.file)
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
     } finally {
@@ -140,16 +205,20 @@
   function fix() {
     videoEl?.pause()
     if (videoEl) time = videoEl.currentTime
+    history = []
+    at = -1
+    add = true
     copy = ''
   }
 
   function close() {
     closed = true
+    selecting?.abort()
     onclose()
   }
 
   function use() {
-    onapply(copy, { source: footage, start, end, seeds: $state.snapshot(seeds), blur, shape })
+    onapply(copy, { source: footage, start, end, seeds: $state.snapshot(seeds), blur, shape: 'outline' })
     close()
   }
 
@@ -165,21 +234,31 @@
     if (!open) close()
   }}
 >
-  <Dialog.Content drawer showCloseButton={false} class="block max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-    <Dialog.Title class="text-base font-semibold">Blur a moving area</Dialog.Title>
-    <p class="mt-1 text-xs text-muted-foreground">
+  <Dialog.Content
+    showCloseButton={false}
+    class="dark flex h-dvh max-h-dvh w-full max-w-full flex-col gap-3 rounded-none bg-[#0b0e13] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-white sm:h-[92dvh] sm:max-w-3xl sm:rounded-xl"
+  >
+    <div class="flex items-center gap-2">
+      <Button variant="ghost" size="icon" onclick={close} aria-label="Close"><X size={20} /></Button>
+      <Dialog.Title class="flex-1 text-base font-semibold">Blur area</Dialog.Title>
+      {#if clip.tracked}
+        <Button variant="ghost" size="sm" onclick={remove} disabled={working}>Remove blur</Button>
+      {/if}
+    </div>
+    <p class="text-xs text-white/60">
       {#if copy}
-        Watch the whole clip. The box can slide onto something else without saying so; where it does, pause and fix it
+        Watch the whole clip. The blur can slide onto something else without saying so; where it does, pause and fix it
         from there.
-      {:else if confirming}
-        Is the red outline on what you want to track? Tracking goes both ways from this frame.
+      {:else if selected.length}
+        What is lit and outlined in red is what gets tracked. Use + and − until it is right.
       {:else}
-        On any frame, drag to outline what to hide, or move and resize the red outline.
+        Tap what you want to blur, or draw a circle around it.
       {/if}
     </p>
 
-    <div class="mt-3 flex justify-center bg-black">
-      <div class="relative max-h-[55dvh] w-full" style="aspect-ratio:{aspect};max-width:calc(55dvh * ({aspect}))">
+    <!-- The picture takes what height is left, at its own shape. -->
+    <div class="flex min-h-0 flex-1 items-center justify-center" style="container-type:size">
+      <div class="relative" style="width:min(100cqw, calc(100cqh * {ratio}));aspect-ratio:{ratio}">
         <!-- svelte-ignore a11y_media_has_caption -->
         <video
           bind:this={videoEl}
@@ -194,84 +273,153 @@
           onpause={() => (playing = false)}
         ></video>
         {#if !copy}
-          <TrackBox {box} round={shape === 'ellipse'} locked={confirming || working} onchange={(b) => (box = b)} />
+          <TrackSelection
+            outline={selected}
+            locked={working || selecting !== null}
+            ontap={(point) => select({ point })}
+            onloop={(loop) => select({ loop })}
+          />
+        {/if}
+        {#if selecting || working}
+          <p
+            class="pointer-events-none absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/80 px-3 py-1 text-xs whitespace-nowrap"
+            role="status"
+          >
+            <Spinner class="size-3.5" />
+            {#if selecting}
+              Outlining
+            {:else}
+              {job?.state === 'running' ? `Tracking ${Math.round((job.progress ?? 0) * 100)}%` : 'Waiting'}
+            {/if}
+          </p>
+        {:else if elsewhere && !copy && !playing}
+          <Button
+            size="sm"
+            variant="secondary"
+            class="absolute bottom-2 left-1/2 -translate-x-1/2"
+            onclick={() => current && seek(current.t)}
+          >
+            Back to your selection
+          </Button>
         {/if}
       </div>
     </div>
 
-    <div class="mt-3 flex items-center gap-2">
-      <Button
-        variant="ghost"
-        size="sm"
-        onclick={toggle}
-        aria-label={playing ? 'Pause' : 'Play'}
-        disabled={working || confirming}
-      >
-        {#if playing}<Pause size={14} />{:else}<Play size={14} />{/if}
-      </Button>
-      <Range
-        class="w-full"
-        min={start}
-        max={end}
-        step="0.04"
-        value={time}
-        oninput={(e) => seek(Number(e.currentTarget.value))}
-        disabled={working || confirming}
-        aria-label="Scrub"
-      />
-      <span class="w-14 shrink-0 text-right font-mono text-[0.6875rem] text-muted-foreground">{clock(time)}</span>
-    </div>
-
-    {#if !copy}
-      <div class="mt-2 flex flex-wrap items-center gap-3 text-xs">
-        <label class="flex flex-1 items-center gap-2">
-          Strength
-          <Range
-            class="w-full"
-            min="5"
-            max="80"
-            step="1"
-            value={blur}
-            oninput={(e) => (blur = Number(e.currentTarget.value))}
-          />
-        </label>
-        {#each ['rect', 'ellipse'] as const as s (s)}
-          <Button variant={shape === s ? 'default' : 'ghost'} size="sm" onclick={() => (shape = s)}>
-            {s === 'rect' ? 'Rectangle' : 'Ellipse'}
-          </Button>
-        {/each}
-      </div>
-    {:else if lost.length}
-      <p class="mt-2 text-xs text-destructive">
-        Lost the box at
+    {#if error}<p class="text-sm text-destructive">{error}</p>{/if}
+    {#if copy && lost.length}
+      <p class="text-xs text-destructive">
+        Lost it at
         {#each lost.slice(0, 4) as [from, to] (from)}
           <button class="mr-2 underline" onclick={() => seek(from)}>{clock(from)} to {clock(to)}</button>
         {/each}
       </p>
     {/if}
 
-    {#if working}
-      <p class="mt-2 flex items-center gap-2 text-sm">
-        <Spinner class="size-3.5" />
-        {job?.state === 'running' ? `${Math.round((job.progress ?? 0) * 100)}%` : 'Waiting'}
+    <div class="grid grid-cols-[1fr_auto_1fr] items-center">
+      <Button
+        variant="ghost"
+        size="icon"
+        class="justify-self-start"
+        onclick={toggle}
+        aria-label={playing ? 'Pause' : 'Play'}
+        disabled={working}
+      >
+        {#if playing}<Pause size={18} />{:else}<Play size={18} />{/if}
+      </Button>
+      <p class="text-center font-mono text-xs leading-tight">
+        {clock(time)}<br /><span class="text-white/60">{clock(end)}</span>
       </p>
-    {/if}
-    {#if error}<p class="mt-2 text-sm text-destructive">{error}</p>{/if}
-
-    <div class="mt-4 flex flex-wrap justify-end gap-2">
-      {#if clip.tracked}
-        <Button variant="ghost" class="mr-auto" onclick={remove} disabled={working}>Remove blur</Button>
-      {/if}
-      <Button variant="ghost" onclick={close}><X size={14} /> Cancel</Button>
-      {#if copy}
-        <Button variant="ghost" onclick={fix}>Fix from here</Button>
-        <Button onclick={use}>Use this</Button>
-      {:else if confirming}
-        <Button variant="ghost" onclick={() => (confirming = false)}>Change</Button>
-        <Button onclick={run}>{seeds.length ? 'Track again' : 'Track this'}</Button>
-      {:else}
-        <Button onclick={confirm} disabled={working}>Confirm selection</Button>
-      {/if}
+      <div class="flex justify-self-end">
+        {#if !copy}
+          <Button
+            variant="ghost"
+            size="icon"
+            onclick={() => goTo(at - 1)}
+            disabled={working || selecting !== null || at < 0}
+            aria-label="Undo"
+          >
+            <Undo2 size={20} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onclick={() => goTo(at + 1)}
+            disabled={working || selecting !== null || at >= history.length - 1}
+            aria-label="Redo"
+          >
+            <Redo2 size={20} />
+          </Button>
+        {/if}
+      </div>
     </div>
+
+    <Range
+      class="w-full"
+      min={start}
+      max={end}
+      step="0.04"
+      value={time}
+      oninput={(e) => seek(Number(e.currentTarget.value))}
+      disabled={working}
+      aria-label="Scrub"
+    />
+    <div
+      class="relative h-12 shrink-0 cursor-pointer touch-none overflow-hidden rounded-md bg-white/10 bg-no-repeat"
+      style="background-image:url('{strip}');background-size:100% 100%"
+      data-no-swipe
+      role="presentation"
+      onpointerdown={scrubStrip}
+    >
+      <span
+        class="pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 rounded-full bg-white"
+        style="left:clamp(2px, {((time - start) / Math.max(end - start, 0.001)) * 100}%, calc(100% - 2px))"
+      ></span>
+    </div>
+
+    {#if !copy}
+      <label class="flex items-center gap-3 text-xs">
+        Blur strength
+        <Range
+          class="flex-1"
+          min="5"
+          max="80"
+          step="1"
+          value={blur}
+          oninput={(e) => (blur = Number(e.currentTarget.value))}
+          disabled={working}
+        />
+      </label>
+      <div class="flex items-center gap-3">
+        {#each
+          [
+            { value: true, label: 'Add to selection', icon: CirclePlus },
+            { value: false, label: 'Take away from selection', icon: CircleMinus },
+          ] as mode (mode.label)
+        }
+          <button
+            class="flex size-14 items-center justify-center rounded-xl border-2 bg-white/10 {add === mode.value
+              ? 'border-yellow-400'
+              : 'border-transparent'}"
+            onclick={() => (add = mode.value)}
+            aria-label={mode.label}
+            aria-pressed={add === mode.value}
+          >
+            <mode.icon size={24} />
+          </button>
+        {/each}
+        <button
+          class="ml-auto h-14 rounded-full bg-white px-7 text-base font-medium text-black disabled:opacity-40"
+          onclick={run}
+          disabled={working || selecting !== null || !selected.length}
+        >
+          Track object
+        </button>
+      </div>
+    {:else}
+      <div class="flex justify-end gap-3">
+        <Button variant="ghost" class="h-14 rounded-full px-6 text-base" onclick={fix}>Fix from here</Button>
+        <button class="h-14 rounded-full bg-white px-7 text-base font-medium text-black" onclick={use}>Use this</button>
+      </div>
+    {/if}
   </Dialog.Content>
 </Dialog.Root>
