@@ -1,0 +1,11 @@
+description=Vertical 4K (2160x3840)
+frame_rate_num=24
+frame_rate_den=1
+width=2160
+height=3840
+progressive=1
+sample_aspect_num=1
+sample_aspect_den=1
+display_aspect_num=9
+display_aspect_den=16
+colorspace=709

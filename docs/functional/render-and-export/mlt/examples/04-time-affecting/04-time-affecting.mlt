@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mlt version="7.26" profile="dv_pal">
+  <producer id="producer0" mlt_service="avcodec:video">
+    <property name="resource">../inputs/video.mp4</property>
+  </producer>
+  <producer id="producer1" mlt_service="avcodec:video">
+    <property name="resource">../inputs/video30fps.mp4</property>
+  </producer>
+  <playlist id="playlist0">
+    <entry producer="producer0" in="0" out="99"/>
+    <entry producer="producer1" in="0" out="299"/>
+  </playlist>
+</mlt>

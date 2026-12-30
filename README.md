@@ -1,0 +1,135 @@
+# automated-video-editing
+
+Turns long D-Log motorcycle footage into short vertical videos: ingest the card,
+transcribe it, cut on the transcript in a phone-first editor, render with melt.
+
+**ave is self-hosted.** You run the server on your own hardware (a Mac, a Linux box,
+a Raspberry Pi) and open it from your own devices; your footage stays there, and
+there is no hosted service or account. It has no login: whoever can reach the server
+can use it, including its files. Run it on a network you trust, reach it from
+elsewhere through a private tunnel such as Tailscale, and never put it on the public
+internet.
+
+`src/server/` + `src/ui/` are the Express API and the SvelteKit UI that drives it
+over REST.
+
+## Running
+
+Two processes, two terminals:
+
+```bash
+npm --prefix src/server run dev   # API — http://localhost:3000 (node --watch)
+cd src/ui && npm run dev                   # UI  — http://localhost:5173
+```
+
+Open the **UI** port; Vite proxies `/api` to 3000. Both bind every interface, so
+a phone on the same network reaches `http://<lan-ip>:5173`
+(`ipconfig getifaddr en0`). For the installable PWA, the server registry and the
+rest, see [docs/non-functional/maintainability/dev-notes.md](docs/non-functional/maintainability/dev-notes.md).
+
+## Timeline behavior
+
+Clicking a clip in the timeline does not always jump to its start:
+
+- near its start or end (the outer 28 px or 20%, whichever is smaller) the needle
+  goes to that edge;
+- elsewhere on a clip that is not selected, it is only focused (selected); the
+  needle stays;
+- elsewhere on a clip that is already focused, the needle goes to the start or
+  the end, whichever half was clicked or tapped.
+
+Trimming a clip's edge snaps to the start or end of any other clip on any layer,
+and to the needle (8 px).
+
+## AI features (off by default)
+
+The AI features (chats, AI Edit, ready reels, clip categories) are work in progress,
+so they are hidden and their routes answer 404. To try them, start the server with
+`AVE_AI_FEATURES=1`. Subtitles, ingest and moments do not need it.
+
+The editor's **AI Edit** chat runs `src/genai-editor` per request, so no
+second service to start — but it does need a model: Ollama on :11434 by default,
+or set `GENAI_BACKEND` / `AVE_GENAI_MODEL`
+([docs/functional/ai-editing/genai.md](docs/functional/ai-editing/genai.md#env)). Project chats and agent chat history need Mongo
+(`docker compose up -d mongo`).
+
+## LUTs
+
+ave ships no LUT files. Install a pack by cloning it from GitHub into `.assets/luts/`, which
+git ignores; its `.cube` files show up in the editor's grade picker, no restart needed:
+
+```bash
+# the library ave is used with: DJI D-Log M looks and film stocks
+# (-c: its submodule has an SSH address, and this fetches it over HTTPS)
+git -c url."https://github.com/".insteadOf="git@github.com:" \
+  clone --recurse-submodules https://github.com/mrsauravsahu/withsahu-editing.git .assets/luts
+
+# or any other repo with .cube files, as a pack of its own
+git clone https://github.com/<owner>/<repo>.git .assets/luts/<repo>
+```
+
+Clone the first one before adding packs: it needs `.assets/luts/` to be empty.
+`python3 src/server/scripts/generate-basic-luts.py` writes a few everyday grades to
+`.assets/luts/basics/`. An edit whose LUT is not installed renders ungraded.
+
+## Ingest
+
+The ingestion drop dir is `AVE_MEDIA_INGESTION_DIR` (see `.env.example`).
+
+## Layout
+
+```
+src/
+  server/         Express API (scripts/: subtitles, LUT generators, start/vision servers)
+    pipeline/     Ingest stages (bin/ave-stage), run as local scripts or worker jobs
+  genai-editor/   The AI editing agent (CLI, run per request)
+  project-tasks/  Creates a project from its template, generates subtitles (CLI)
+  ui/             SvelteKit UI; `npm run build:ui` writes build/, which the API serves (gitignored)
+.assets/
+  templates/      Project template (melt only)
+  luts/           LUT packs you install (gitignored)
+  fonts/          Fonts you add (gitignored)
+projects/       Output projects: public/, out/, logs/
+library/        Media root: sources/, staging/, input/, models/, quarantine/, ingestion-drop/
+.tests/         Playwright tests; results/ holds the last run's screenshots and traces (gitignored)
+.skills/        Agent skills for working with ave
+docs/           Obsidian vault: docs by epic, plus the MLT authoring reference and examples
+```
+
+## Feature map
+
+[docs/feature-map.md](docs/feature-map.md) is the source of truth for what ave does,
+laid out as functional / non-functional > epic > feature. An item marked
+`TODO:` is not fully implemented yet. The HTML view is generated and gitignored, so
+rebuild it after editing the markdown:
+
+```bash
+npm run docs   # builds docs/feature-map.html and opens it
+```
+
+## Install on Kubernetes
+
+The server has a Helm chart: see [charts/ave](charts/ave/README.md).
+
+## Docs
+
+Start at [docs/README.md](docs/README.md).
+
+| Doc | What it answers |
+|---|---|
+| [architecture.md](docs/non-functional/deployment-and-operations/architecture.md) | Where each stage runs; Kubernetes as the job queue |
+| [pipeline.md](docs/non-functional/deployment-and-operations/pipeline.md) | Stages, renderers, templates, artifact layout |
+| [editor.md](docs/functional/timeline-editor/editor.md) | Timeline rules, transform and crop, fonts, subtitles |
+| [rendering.md](docs/functional/render-and-export/rendering.md) | What Render renders: quality, LUTs, HDR, text |
+| [api.md](docs/non-functional/maintainability/api.md) | REST routes and the project tasks CLI |
+| [dev-notes.md](docs/non-functional/maintainability/dev-notes.md) | Servers, the PWA, testing safely, git traps |
+| [backlog.md](docs/backlog.md) | Everything still to do |
+
+## Dependencies
+
+FFmpeg, Python + Whisper, Node.js + npm, `melt` (MLT). The AI features
+also need a local model (Ollama on :11434, or MLX on `MLX_BASE_URL`) and MongoDB.
+
+## License
+
+[WTFPL](LICENSE): do what the fuck you want to. Copyright (c) 2026 mrsauravsahu.
