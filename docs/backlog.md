@@ -47,7 +47,7 @@ and is not done while its row says **differs** or **unchecked**.
 | Free crop on an overlay layer | differs | the crop preview only draws the main clip | 4.24 |
 | Grade and framing after undo/redo | differs | preview follows the wrong clip | 4.6 |
 | Image overlays | not built | | 4.18 |
-| Object tracking and its effects | unchecked | the object goes on its own layer; effects are a separate change; not yet tried on a phone | 4.27 |
+| Object tracking and its effects | unchecked | the object goes on its own layer or only its track is kept; blur and outline; not yet tried on a phone | 4.27 |
 | Stabilisation | not built | | 4.31 |
 | Transitions | not built | | 4.28 |
 | Content container and zoom inside it | same | | 4.29 |
@@ -620,9 +620,10 @@ Cutting on the timeline: every element type (clip, layer, reference, text, subti
 - **Shares work with:** 4.31 (stabilising follows the same motion).
 - **Built (first cut):** Track object on a clip takes a tap or a circled area,
   outlines it with a local model (EfficientSAM, `scripts/outline.py`), tracks it
-  both ways with OpenCV's CSRT and puts the object on its own video layer,
-  see-through everywhere else (`lib/cutout.js`, `scripts/track.py`), capped by
-  `AVE_TRACK_MAX_SECONDS`. Effects on a layer are a separate change.
+  both ways with OpenCV's CSRT, then either moves the object to its own video
+  layer, see-through everywhere else, or only keeps the tracking data
+  (`lib/cutout.js`, `scripts/track.py`), capped by `AVE_TRACK_MAX_SECONDS`.
+  Blur and outline on that layer act on the object alone.
 - **Not yet:** the outline moves and scales with the tracker but does not turn
   or change form, and the tracker can slide onto something else without
   noticing (seen on a walking person passing a signpost);

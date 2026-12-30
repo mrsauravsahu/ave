@@ -6287,6 +6287,12 @@
   let trackClipId = $state<string | null>(null)
   const trackClip = $derived(clips.find((c) => c.id === trackClipId) ?? null)
 
+  /** Note what was tracked on the clip, for later use, and with `toLayer` put the object on its own layer. */
+  function keepTracking(base: api.EditorClip, cutout: string, toLayer: boolean) {
+    if (toLayer) addCutoutLayer(base, cutout)
+    clips = clips.map((c) => (c.id === base.id ? { ...c, tracking: [...(c.tracking ?? []), cutout] } : c))
+  }
+
   /** The tracked object of `base`, on a new top layer, exactly over it and at the same moment. */
   function addCutoutLayer(base: api.EditorClip, cutout: string) {
     const at = clipOffset(clips.indexOf(base))
@@ -6311,6 +6317,9 @@
     }
     clips = [...clips, layer]
     selectedClipId = layer.id
+    clipSheetAnchor = null
+    clipTab = 'effects'
+    clipFilterMenu = 'sheet'
   }
 
   // What each cutout layer shows, fetched once.
@@ -6326,6 +6335,8 @@
         .catch(() => askedCutouts.delete(cutout.id))
     }
   })
+  /** The outline effect's path on each cutout layer, by clip id. */
+  let cutoutLines = $state<Record<string, SVGPathElement | null>>({})
   // Without `object-view-box` (Safari) a layer's picture is not cropped in the preview.
   const canViewBox = typeof CSS !== 'undefined' && CSS.supports('object-view-box', 'inset(0)')
 
@@ -7350,6 +7361,7 @@
                       cutout: cutouts[clip.cutout.id] ?? null,
                       region: canViewBox ? layerViewCrop(clip, true) : null,
                       stretch: Boolean(clipCropOf(clip)?.stretch),
+                      line: cutoutLines[clip.id] ?? null,
                     }
                   }
                   src={previewUrl(clip.source)}
@@ -7367,7 +7379,22 @@
                     if (playingAssembled && !mainWaiting && !upcoming) e.currentTarget.play().catch(() => {})
                   }}
                 ></video>
-                {#if outlineOf(clip)}
+                {#if outlineOf(clip) && clip.cutout}
+                  {@const line = outlineOf(clip) as Extract<api.ClipFilter, { type: 'outline' }>}
+                  <svg
+                    class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                    style={clipRotateOf(owner) ? `transform:rotate(${clipRotateOf(owner)}deg);` : ''}
+                    aria-hidden="true"
+                  >
+                    <path
+                      bind:this={cutoutLines[clip.id]}
+                      fill="none"
+                      stroke="#{line.color}"
+                      stroke-linejoin="round"
+                      style="stroke-width:{(line.width / 10.8).toFixed(3)}cqmin"
+                    />
+                  </svg>
+                {:else if outlineOf(clip)}
                   <div
                     class="pointer-events-none absolute inset-0"
                     style="{outlineStyle(clip)}{clipRotateOf(owner)
@@ -8918,6 +8945,11 @@
               {/each}
             </div>
           {/if}
+          {#if clip.cutout}
+            <p class="mt-3 text-[0.6875rem] leading-snug text-muted-foreground">
+              This layer is one tracked object, so these apply to the object only.
+            </p>
+          {/if}
         {:else if clipTab === 'speed'}
           {@const shown = speedDraft ?? speedOf(clip)}
           <div class="flex flex-wrap gap-1.5">
@@ -10385,7 +10417,7 @@
                     clipFilterMenu = null
                     trackClipId = selectedClip!.id
                   }}
-                  title="Put something that moves on a layer of its own"
+                  title="Track something that moves"
                 >
                   <ScanSearch aria-hidden="true" />
                   <span class="max-w-[62px] truncate text-[0.65625rem] leading-none text-muted-foreground">
@@ -11362,7 +11394,7 @@
       clip={trackClip}
       srcOf={previewUrl}
       onclose={() => (trackClipId = null)}
-      ondone={(cutout) => addCutoutLayer(trackClip!, cutout)}
+      ondone={(cutout, toLayer) => keepTracking(trackClip!, cutout, toLayer)}
     />
   {/if}
 

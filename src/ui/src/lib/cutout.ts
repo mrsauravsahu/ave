@@ -52,6 +52,8 @@ export interface CutoutView {
   /** The part of the picture the layer shows. */
   region: SourceCrop | null
   stretch: boolean
+  /** An SVG path to give the same shape, to draw an outline effect with. */
+  line: SVGPathElement | null
 }
 
 /**
@@ -63,7 +65,7 @@ export function cutoutVideo(video: HTMLVideoElement, view: CutoutView) {
   let drawn = ''
   let frame = requestAnimationFrame(function tick() {
     frame = requestAnimationFrame(tick)
-    const { cutout, region, stretch } = current
+    const { cutout, region, stretch, line } = current
     const ready = cutout && video.videoWidth
     const outline = ready ? outlineAt(cutout.seeds, cutout.track, video.currentTime) : []
     const path = ready
@@ -78,6 +80,7 @@ export function cutoutVideo(video: HTMLVideoElement, view: CutoutView) {
     if (path === drawn) return
     drawn = path
     video.style.clipPath = path ? `path(evenodd, '${path}')` : 'inset(50%)'
+    if (line) line.setAttribute('d', path)
   })
   video.style.clipPath = 'inset(50%)'
   video.dataset.shaped = ''

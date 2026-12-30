@@ -801,6 +801,8 @@ export interface EditorClip {
   filters?: ClipFilter[]
   /** A layer that shows one tracked object alone, see-through everywhere else. */
   cutout?: { id: string }
+  /** What has been tracked in this clip's footage, kept for later use. Ids for `getCutout`. */
+  tracking?: string[]
 }
 
 /** Rings of [x, y] in fractions of the picture; a ring inside another is a hole. */

@@ -13,9 +13,10 @@
    * Pick something that moves through a clip and track it. The user taps or
    * circles it on one frame, sees it lit and outlined, and adds to or takes from
    * the selection until it is right. The server then tracks it, filling a bar,
-   * and the footage plays here with the outline on it: Done puts the object on a
-   * layer of its own, Cancel does not. Nothing is applied to the picture here.
-   * Where the outline slid off, selecting again from that moment fixes it.
+   * and the footage plays here with the outline on it. The user then moves the
+   * object to a layer of its own, or only keeps the tracking data for later;
+   * Cancel does neither. Nothing is applied to the picture here. Where the
+   * outline slid off, selecting again from that moment fixes it.
    */
   import * as api from '$lib/api'
   import TrackSelection from '$lib/TrackSelection.svelte'
@@ -27,8 +28,8 @@
     /** What to play for a file of the project: its proxy when there is one. */
     srcOf: (file: string) => string
     onclose: () => void
-    /** Put the tracked object, saved as `cutout`, on its own layer. */
-    ondone: (cutout: string) => void
+    /** Keep what was tracked, saved as `cutout`, and with `toLayer` put the object on its own layer. */
+    ondone: (cutout: string, toLayer: boolean) => void
   }
 
   let { project, clip, srcOf, onclose, ondone }: Props = $props()
@@ -247,8 +248,8 @@
     onclose()
   }
 
-  function done() {
-    ondone(cutout)
+  function done(toLayer: boolean) {
+    ondone(cutout, toLayer)
     close()
   }
 </script>
@@ -270,7 +271,7 @@
     <p class="text-xs text-white/60">
       {#if cutout}
         Watch the whole clip. The outline can slide onto something else without saying so; where it does, pause and fix
-        it from there. Done puts the object on its own layer.
+        it from there.
       {:else if selected.length}
         What is lit and outlined in red is what gets tracked. Use + and − until it is right.
       {:else}
@@ -456,9 +457,24 @@
         </button>
       </div>
     {:else}
-      <div class="flex justify-between gap-3">
-        <Button variant="ghost" class="h-14 rounded-full px-6 text-base" onclick={fix}>Fix from here</Button>
-        <button class="h-14 rounded-full bg-white px-9 text-base font-medium text-black" onclick={done}>Done</button>
+      <div class="flex flex-col gap-2">
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            class="h-14 rounded-full border border-white/40 px-2 text-sm font-medium sm:text-base"
+            onclick={() => done(false)}
+          >
+            Save tracking only
+          </button>
+          <button
+            class="h-14 rounded-full bg-white px-2 text-sm font-medium text-black sm:text-base"
+            onclick={() => done(true)}
+          >
+            Move to new layer
+          </button>
+        </div>
+        <Button variant="ghost" class="h-11 self-center rounded-full px-6 text-base" onclick={fix}>
+          Fix from here
+        </Button>
       </div>
     {/if}
   </Dialog.Content>
