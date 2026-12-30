@@ -1,4 +1,4 @@
-# The ave server: API, ffmpeg, melt, whisper, yt-dlp. The UI is not in it: that is on
+# The ave server: API, ffmpeg, melt, whisper, yt-dlp, OpenCV's trackers. The UI is not in it: that is on
 # GitHub Pages (npm run publish), and connects to this server by its address.
 # arm64 first (Raspberry Pi 4 and up). Build from the ave directory:
 #   docker build --platform linux/arm64 -f src/server/Dockerfile -t ghcr.io/mrsauravsahu/ave:0.1.0 .
@@ -29,6 +29,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # faster-whisper 1.2.1 cannot open audio with PyAV 17 and later.
 RUN python3 -m venv /opt/venv \
   && /opt/venv/bin/pip install --no-cache-dir faster-whisper==1.2.1 "av<17" ctranslate2==4.9.5 "yt-dlp[default]" \
+       opencv-contrib-python-headless==4.14.0.94 \
   && echo "--js-runtimes node" > /etc/yt-dlp.conf
 
 COPY --from=whisper /opt/whisper /opt/whisper
