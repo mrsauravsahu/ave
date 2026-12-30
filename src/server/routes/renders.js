@@ -467,9 +467,14 @@ router.post('/audio-center', (req, res) => {
   const logStream = createWriteStream(path.join(projectPath(name), 'pipeline.log'), { flags: 'a' })
   logStream.write(`\n=== [${new Date().toISOString()}] task: audio-center (render-${renderId}) ===\n`)
 
-  const proc = spawn(path.join(process.env.HOME, '.mrsauravsahu/dotfiles/mrss/bin/mrss-audio-centered'), [filePath], {
-    cwd: path.join(projectPath(name), 'out'),
-  })
+  // The same mono mix as `both` below: a clip recorded on one channel is heard in both ears.
+  const outFile = path.join(projectPath(name), 'out', `render-${renderId}.audio-centered.mp4`)
+  const pan = 'pan=stereo|c0=0.5*FL+0.5*FR|c1=0.5*FL+0.5*FR'
+  const proc = spawn('ffmpeg', ['-y', '-i', filePath, '-af', pan, '-c:v', 'copy', outFile])
+  // Without a listener, a program that cannot start takes the whole server down.
+  proc.on('error', (err) =>
+    log.error({ project: name, renderId, err: err.message }, `${name}: audio-center could not run: ${err.message}`),
+  )
   proc.stdout.on('data', (d) => logStream.write(d))
   proc.stderr.on('data', (d) => logStream.write(d))
   proc.on('close', (code) => {

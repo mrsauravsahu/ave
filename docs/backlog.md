@@ -796,9 +796,10 @@ The sound of an edit: footage level, music, channel fixes.
   defaults to 100%.
 - **Evidence:** E:340, E:626/640, E:650-652, E:1638-1653, E:3271.
 
-## 6.2 Center Audio can't take the server down (P1) [R6]
-- **Problem:** it spawns a dotfiles script missing on this machine with no
-  `error` listener, so ENOENT crashes Node. (checked)
+## 6.2 Center Audio can't take the server down (P1) [R6] [done]
+- **Problem:** it spawned a dotfiles script with no `error` listener, so where the
+  script was missing, ENOENT crashed Node.
+- **Done:** it runs ffmpeg with a centred mono mix and logs a failure to start.
 - **Evidence:** `src/server/routes/renders.js` audio-center.
 
 ## 6.3 Music can be added from the project page (P3) [R14]
