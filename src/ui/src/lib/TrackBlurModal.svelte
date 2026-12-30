@@ -194,18 +194,19 @@
           onpause={() => (playing = false)}
         ></video>
         {#if !copy}
-          <TrackBox
-            {box}
-            round={shape === 'ellipse'}
-            locked={confirming || working}
-            onchange={(b) => (box = b)}
-          />
+          <TrackBox {box} round={shape === 'ellipse'} locked={confirming || working} onchange={(b) => (box = b)} />
         {/if}
       </div>
     </div>
 
     <div class="mt-3 flex items-center gap-2">
-      <Button variant="ghost" size="sm" onclick={toggle} aria-label={playing ? 'Pause' : 'Play'} disabled={working || confirming}>
+      <Button
+        variant="ghost"
+        size="sm"
+        onclick={toggle}
+        aria-label={playing ? 'Pause' : 'Play'}
+        disabled={working || confirming}
+      >
         {#if playing}<Pause size={14} />{:else}<Play size={14} />{/if}
       </Button>
       <Range
