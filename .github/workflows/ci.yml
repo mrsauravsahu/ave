@@ -4,7 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  # Run by hand: Actions, CI, Run workflow. Offered once this file is on main.
   workflow_dispatch:
 
 permissions:
