@@ -674,6 +674,10 @@ export type ClipFilter =
     }
   /** The colour sliders, each -100..100; only the moved ones are stored. See $lib/grade. */
   | ({ id?: string; type: 'color' } & ColorAdjust)
+  /** Blurs the layer's picture. Px at 1080 lines. */
+  | { id?: string; type: 'blur'; strength: number }
+  /** A line around the edges of the layer's picture. `color` is rrggbb. */
+  | { id?: string; type: 'outline'; width: number; color: string }
   | {
       id?: string
       type: 'crop'
@@ -1081,8 +1085,10 @@ export const SUBTITLE_POS_DEFAULT: FramePos = { top: 67, margin: 0, size: 96, ha
 /** Matches the overlay's previous fixed geometry (y=1300 of 3840, size 60). */
 export const TEXT_POS_DEFAULT: FramePos = { top: 34, margin: 0, size: 60, halign: 'centre' }
 
-export function getLutLibrary(projectName: string): Promise<LutEntry[]> {
-  return json(`${base}/${projectName}/renderers/luts/library`)
+export async function getLutLibrary(projectName: string): Promise<LutEntry[]> {
+  const luts = await json<LutEntry[]>(`${base}/${projectName}/renderers/luts/library`)
+  // The server names a preview by its path alone; the app may be served from somewhere else.
+  return luts.map((l) => ({ ...l, thumbnail: l.thumbnail && apiUrl(l.thumbnail) }))
 }
 
 export function getLutCube(projectName: string, lutId: string): Promise<string> {

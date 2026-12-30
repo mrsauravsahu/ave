@@ -3825,6 +3825,7 @@
     ['crop', 'Crop'],
     ['filter', 'Filter'],
     ['adjust', 'Adjust'],
+    ['effects', 'Effects'],
   ] as const
   /** The slider the Adjust tab is showing. */
   let adjustKey = $state<ColorKey>('exposure')
@@ -4491,7 +4492,7 @@
    * null. Filters are keyed by type, so setting a clip's grade never disturbs its
    * crop, and the order of unrelated filters is preserved.
    */
-  function setClipFilter(type: 'lut' | 'color' | 'crop', next: api.ClipFilter | null) {
+  function setClipFilter(type: 'lut' | 'color' | 'crop' | 'blur' | 'outline', next: api.ClipFilter | null) {
     if (!selectedClip) return
     const kept = (selectedClip.filters ?? []).filter((f) => f.type !== type)
     const filters = next ? [...kept, next] : kept
@@ -6328,6 +6329,20 @@
   // Without `object-view-box` (Safari) a layer's picture is not cropped in the preview.
   const canViewBox = typeof CSS !== 'undefined' && CSS.supports('object-view-box', 'inset(0)')
 
+  /** A clip's blur and outline filters. */
+  const blurOf = (clip: api.EditorClip | null) => clip?.filters?.find((f) => f.type === 'blur')
+  const outlineOf = (clip: api.EditorClip | null) => clip?.filters?.find((f) => f.type === 'outline')
+  /** A blur strength (px at 1080 lines) as CSS on the preview's frame, as the render scales it. */
+  const blurStyle = (clip: api.EditorClip | null) => {
+    const f = blurOf(clip)
+    return f?.type === 'blur' ? `filter:blur(${(f.strength / 10.8).toFixed(3)}cqmin);` : ''
+  }
+  const outlineStyle = (clip: api.EditorClip | null) => {
+    const f = outlineOf(clip)
+    return f?.type === 'outline' ? `box-shadow:inset 0 0 0 ${(f.width / 10.8).toFixed(3)}cqmin #${f.color};` : ''
+  }
+  const OUTLINE_COLORS = ['ff3b30', 'ffffff', 'ffd60a', '000000']
+
   // --- Freeze: hold the frame at the needle for a few seconds ---
   const FREEZE_SECONDS = 3
   let freezing = $state(false)
@@ -7244,7 +7259,7 @@
                   playsinline
                   controls={false}
                   class="w-full h-full {bandFit}"
-                  style="{viewBoxStyle(previewSourceCrop)}{fillsBand && !stretching
+                  style="{blurStyle(playheadClip)}{viewBoxStyle(previewSourceCrop)}{fillsBand && !stretching
                     ? previewCropPosition
                     : ''}{lutData && previewLut && !comparing && lutCanvasOk ? 'visibility:hidden;' : ''}"
                 ></video>
@@ -7259,7 +7274,10 @@
                   }
                 ></canvas>
                 {#if lutData && previewLut && videoEl}
-                  <div class="absolute inset-0 pointer-events-none" style={comparing ? 'visibility:hidden;' : ''}>
+                  <div
+                    class="absolute inset-0 pointer-events-none"
+                    style="{blurStyle(playheadClip)}{comparing ? 'visibility:hidden;' : ''}"
+                  >
                     <!-- LutCanvas takes a new grade in place. It is rebuilt when the
 									     framing changes, or the crop it made to the source at mount
 									     is the wrong one. -->
@@ -7278,6 +7296,9 @@
                       />
                     {/key}
                   </div>
+                {/if}
+                {#if outlineOf(playheadClip)}
+                  <div class="pointer-events-none absolute inset-0" style={outlineStyle(playheadClip)}></div>
                 {/if}
                 {#if comparing}
                   <div class="absolute inset-x-0 top-0 flex justify-center p-1 pointer-events-none">
@@ -7333,7 +7354,7 @@
                   }
                   src={previewUrl(clip.source)}
                   class="w-full h-full {clipCropOf(clip)?.stretch ? 'object-fill' : 'object-cover'}"
-                  style="{viewBoxStyle(layerViewCrop(clip, true))}{clipRotateOf(owner)
+                  style="{blurStyle(clip)}{viewBoxStyle(layerViewCrop(clip, true))}{clipRotateOf(owner)
                     ? `transform:rotate(${clipRotateOf(owner)}deg);`
                     : ''}"
                   playsinline
@@ -7346,6 +7367,14 @@
                     if (playingAssembled && !mainWaiting && !upcoming) e.currentTarget.play().catch(() => {})
                   }}
                 ></video>
+                {#if outlineOf(clip)}
+                  <div
+                    class="pointer-events-none absolute inset-0"
+                    style="{outlineStyle(clip)}{clipRotateOf(owner)
+                      ? `transform:rotate(${clipRotateOf(owner)}deg);`
+                      : ''}"
+                  ></div>
+                {/if}
                 <!-- Track badge so it is obvious which layer is which -->
                 <div
                   class="absolute top-0.5 left-0.5 px-1 py-0.5 rounded text-[0.5625rem] font-bold leading-none bg-black/60 text-white/90 pointer-events-none select-none"
@@ -8828,6 +8857,67 @@
             format={(v) => `${Math.round(v)}%`}
             onchange={(v) => setClipSize(clip, v)}
           />
+        {:else if clipTab === 'effects'}
+          {@const blur = blurOf(clip)}
+          {@const line = outlineOf(clip)}
+          <div class="flex items-center gap-3">
+            <Button
+              variant={blur ? 'default' : 'outline'}
+              size="xs"
+              class="w-20"
+              aria-pressed={Boolean(blur)}
+              onclick={() => setClipFilter('blur', blur ? null : { type: 'blur', strength: 30 })}
+            >
+              Blur
+            </Button>
+            {#if blur?.type === 'blur'}
+              <Range
+                min={5}
+                max={80}
+                step={1}
+                value={blur.strength}
+                aria-label="Blur strength"
+                oninput={(e) => setClipFilter('blur', { type: 'blur', strength: Number(e.currentTarget.value) })}
+              />
+            {/if}
+          </div>
+          <div class="mt-3 flex items-center gap-3">
+            <Button
+              variant={line ? 'default' : 'outline'}
+              size="xs"
+              class="w-20"
+              aria-pressed={Boolean(line)}
+              onclick={() =>
+                setClipFilter('outline', line ? null : { type: 'outline', width: 8, color: OUTLINE_COLORS[0] })
+              }
+            >
+              Outline
+            </Button>
+            {#if line?.type === 'outline'}
+              <Range
+                min={2}
+                max={30}
+                step={1}
+                value={line.width}
+                aria-label="Outline width"
+                oninput={(e) => setClipFilter('outline', { ...line, width: Number(e.currentTarget.value) })}
+              />
+            {/if}
+          </div>
+          {#if line?.type === 'outline'}
+            <div class="mt-3 flex gap-2 pl-[5.75rem]">
+              {#each OUTLINE_COLORS as color (color)}
+                <button
+                  type="button"
+                  class="size-7 rounded-full border-2 {line.color === color ? 'border-primary' : 'border-border'}"
+                  style="background:#{color}"
+                  aria-label="Outline colour #{color}"
+                  aria-pressed={line.color === color}
+                  onclick={() => setClipFilter('outline', { ...line, color })}
+                ></button>
+              {/each}
+            </div>
+          {/if}
         {:else if clipTab === 'speed'}
           {@const shown = speedDraft ?? speedOf(clip)}
           <div class="flex flex-wrap gap-1.5">
@@ -10303,6 +10393,18 @@
                   </span>
                 </button>
               {/if}
+              <button
+                class="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-foreground hover:bg-muted/50 active:bg-muted disabled:opacity-30 [&>svg]:size-[21px] {blurOf(
+                  selectedClip,
+                ) || outlineOf(selectedClip)
+                  ? 'text-primary'
+                  : ''}"
+                onclick={(e) => openClipSheet(e, 'effects')}
+                title="Blur or outline this layer"
+              >
+                <Sparkles aria-hidden="true" />
+                <span class="max-w-[62px] truncate text-[0.65625rem] leading-none text-muted-foreground">Effects</span>
+              </button>
               <button
                 class="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-foreground hover:bg-muted/50 active:bg-muted disabled:opacity-30 [&>svg]:size-[21px]"
                 onclick={freezeClip}

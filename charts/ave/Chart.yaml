@@ -5,6 +5,6 @@ type: application
 version: 0.1.0
 appVersion: "0.1.0"
 kubeVersion: ">=1.23.0-0"
-home: https://github.com/mrsauravsahu/friday/tree/main/automated-video-editing
+home: https://github.com/mrsauravsahu/ave
 sources:
-  - https://github.com/mrsauravsahu/friday
+  - https://github.com/mrsauravsahu/ave

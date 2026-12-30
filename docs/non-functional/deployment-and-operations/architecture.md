@@ -1,7 +1,3 @@
----
-notion: https://app.notion.com/p/3b68d9b5959f8138a80dcf5de52d6fa6
----
-
 # Architecture
 
 Two Kubernetes nodes. A **Pi** that is always on and owns storage, ingest and the UI, and

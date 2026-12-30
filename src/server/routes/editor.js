@@ -1820,6 +1820,8 @@ async function renderEdit(req, res) {
   const aspect = Object.hasOwn(ASPECTS, state.aspectRatio) ? state.aspectRatio : readAspect(readAve(name))
   const frame = outputFrameFor(aspect)
   const band = outputBandFor(aspect)
+  // Blur and outline are given in px at 1080 lines; this sizes them to the frame.
+  for (const meta of Object.values(sourcesMeta)) meta.px = Math.min(frame.width, frame.height) / 1080
 
   // Build producers — one per unique source, no LUT property (applied as filter below).
   // Sources whose ratio differs from the band are centre-cropped to match.

@@ -81,8 +81,9 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 - Track an object: tap or circle it on one frame (a local model outlines it; + and - adjust), a bar fills while it is tracked over the clip's stretch (30 s cap, 300 s on a capable server), the footage plays with its outline and Done puts the object on a layer of its own, see-through everywhere else
 - Per-clip LUT, from packs the user clones into `.assets/luts/`; ave ships none
 - Per-clip colour grading, phone first: Filter (the LUT library as a swipeable strip, with a strength) and Adjust (exposure, contrast, highlights, shadows, saturation, warmth, tint); hold to compare with the original, apply to all clips; main-track clips preview it, the render applies it
+- Per-clip effects on the main track and on layers: Blur (strength) and Outline (width, colour) on the whole picture; preview and render
 - Freely layered overlays, multi-track PiP
-- One dialog per layer kind: a tabbed sheet, a 30% bottom drawer on a phone (text: font, size, outline, shadow, box, layout; clip: scale, rotation, position, crop, filter, adjust; shape: form, blur, fill)
+- One dialog per layer kind: a tabbed sheet, a 30% bottom drawer on a phone (text: font, size, outline, shadow, box, layout; clip: scale, rotation, position, crop, filter, adjust, effects; shape: form, blur, fill)
 - Item tools (split, freeze, remove, layer order, mute, crop, case) share the bottom tool rail with the general tools; the timeline header keeps add, clock and zoom
 - Phone-first controls
 - Reorder a project's sources by press and hold on a phone

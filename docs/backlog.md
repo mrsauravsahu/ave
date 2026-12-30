@@ -60,7 +60,8 @@ and is not done while its row says **differs** or **unchecked**.
 | Bake and render progress | unchecked | unchecked | fixed in code, not yet tried on screen | 8.14 |
 | Edit rows on the project page | unchecked | unchecked | fixed in code, not yet tried on screen | 3.5 |
 | Remove an audio clip | differs | same | the x is hidden on a phone | 4.3 |
-| Close a single gap | differs | same | needs a right-click | 4.9 |
+| Close a single gap | differs | same | needs a right-click | 4.33 |
+| Reorder timeline clips | unchecked | unchecked | browser drag only, likely fails on a phone | 4.32 |
 | Editor layout | same | differs | desktop still stacks vertically | 4.17 |
 
 ---
@@ -695,6 +696,19 @@ Cutting on the timeline: every element type (clip, layer, reference, text, subti
 - **To decide:** whether it is baked once as a stabilised proxy at ingest or a
   per-clip filter baked at render, like LUTs.
 
+## 4.32 Timeline clips can be reordered by touch (P2) [new]
+- **Problem:** the editor's Reorder mode uses the browser's own drag only, which
+  may not work on an iPhone. (suspected, not tried on a device)
+- **Done when:** press and hold a clip and drag it on a phone, as source rows do
+  (4.21); a mouse keeps the native drag.
+- **Evidence:** E: `draggable={reorderMode}`, `onClipDragStart`.
+
+## 4.33 A single gap can be removed by touch (P3) [new]
+- **Problem:** removing one gap takes a right-click. Remove all gaps (4.9) still
+  works on a phone.
+- **Done when:** tapping or holding a gap offers Remove gap.
+- **Evidence:** E: `openGapMenu`.
+
 # Epic 5: Captions, text and fonts
 
 Words on screen: subtitles that match the speech, captions styled the way you set them, and every font rendering as previewed.
@@ -808,9 +822,10 @@ The sound of an edit: footage level, music, channel fixes.
   defaults to 100%.
 - **Evidence:** E:340, E:626/640, E:650-652, E:1638-1653, E:3271.
 
-## 6.2 Center Audio can't take the server down (P1) [R6]
-- **Problem:** it spawns a dotfiles script missing on this machine with no
-  `error` listener, so ENOENT crashes Node. (checked)
+## 6.2 Center Audio can't take the server down (P1) [R6] [done]
+- **Problem:** it spawned a dotfiles script with no `error` listener, so where the
+  script was missing, ENOENT crashed Node.
+- **Done:** it runs ffmpeg with a centred mono mix and logs a failure to start.
 - **Evidence:** `src/server/routes/renders.js` audio-center.
 
 ## 6.3 Music can be added from the project page (P3) [R14]
@@ -1451,6 +1466,13 @@ ave installed on an Android phone: up to date, able to save files, and on a conn
   the browser and keep the result. Which actions make the cut is still to be
   decided.
 
+## 9.12 Share says when it can't (P3) [new]
+- **Problem:** Share on a clip's result does nothing and shows no message over
+  plain http. On an iPhone a large clip may also never open the share sheet.
+  (the second is suspected)
+- **Done when:** Share either opens the sheet or says why not and offers Save.
+- **Evidence:** `src/ui/src/routes/clip/[name]/+page.svelte` `share()`.
+
 ---
 
 # Epic 10: Self-hosted processing
@@ -1555,6 +1577,16 @@ Also here: the developer setup and dead code that slow down work on ave itself.
   resume code; or more than one user or machine shares the work.
 - **Not checked:** Temporal's current resource needs and ARM support on the Pi,
   since the decision does not hinge on them.
+
+## 10.9 The server says what it can do (P2) [new]
+- **Problem:** machines differ. A Pi would not have object tracking or the AI
+  features, while a Mac or the PC with the 1070 Ti should. Today `/api/health`
+  reports only the server's type and whether the AI features are on.
+- **Done when:** a capabilities API advertises what is available on the server,
+  such as object tracking (4.27) and the AI features.
+- **To decide:** whether it extends `/api/health` or has its own route, and how a
+  server works out each one (installed tools, GPU or a setting).
+- **Evidence:** `src/server/index.js` `health()`.
 
 ---
 

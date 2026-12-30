@@ -25,11 +25,11 @@ router.get('/luts/library', (req, res) => {
 // GET /api/projects/:name/renderers/luts/thumbnails/:category/:filename
 router.get('/luts/thumbnails/:category/:filename', (req, res) => {
   const { category, filename } = req.params
-  const thumbsRoot = LUT_ROOTS.map((r) => r.thumbs).find(Boolean)
-  const thumbPath = path.join(thumbsRoot, category, filename)
-  if (!thumbPath.startsWith(thumbsRoot + path.sep) || !existsSync(thumbPath)) {
-    return res.status(404).json({ error: 'Thumbnail not found' })
-  }
+  // Each LUT pack keeps its own previews, so look in all of them.
+  const thumbPath = LUT_ROOTS.filter((r) => r.thumbs)
+    .map((r) => ({ root: r.thumbs, file: path.join(r.thumbs, category, filename) }))
+    .find(({ root, file }) => file.startsWith(root + path.sep) && existsSync(file))?.file
+  if (!thumbPath) return res.status(404).json({ error: 'Thumbnail not found' })
   res.setHeader('Content-Type', 'image/jpeg')
   res.sendFile(thumbPath)
 })

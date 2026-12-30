@@ -12,10 +12,14 @@
 //   { "type": "lut",  "lut": "basics/cinematic.cube", "strength": 70 }
 //   { "type": "color", "exposure": 20, "saturation": -10 }  (see grade.js)
 //   { "type": "crop", "aspectRatio": "4:3", "stretch": false }
+//   { "type": "blur", "strength": 30 }                px at 1080 lines
+//   { "type": "outline", "width": 8, "color": "ff3b30" }
 //
 // Where each one lands in the MLT document:
 //   lut  -> a filter on the clip's playlist entry (avfilter.lut3d), so it grades
 //           only that cut.
+//   blur, outline -> filters on the clip's playlist entry: the whole picture is
+//           blurred, or framed along its edges
 //   crop -> the producer for that clip's source (an avfilter.crop followed by a
 //           fit-and-pad into the band), because the band is a single affine on
 //           the tractor and cannot vary per clip. A crop *overrides* the project
@@ -49,8 +53,17 @@ const clampOffset = (v) => {
   return Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0
 }
 
+const clamp = (v, lo, hi) => (Number(v) > 0 ? Math.min(hi, Math.max(lo, Number(v))) : 0)
+
+/** A clip's blur strength and outline, both px at 1080 lines. */
+export function clipEffects(filters) {
+  const effects = (Array.isArray(filters) ? filters : []).filter((f) => f?.type === 'blur' || f?.type === 'outline')
+  const clean = normalizeFilters(effects)
+  return { blur: clean.find((f) => f.type === 'blur')?.strength, outline: clean.find((f) => f.type === 'outline') }
+}
+
 /** The filter types the renderer understands. Anything else is ignored. */
-export const FILTER_TYPES = ['lut', 'color', 'crop', 'transition', 'animation', 'overlay']
+export const FILTER_TYPES = ['lut', 'color', 'crop', 'blur', 'outline', 'transition', 'animation', 'overlay']
 
 /**
  * Clean one filter into its canonical shape, or null if it is unusable.
@@ -70,6 +83,15 @@ export function normalizeFilter(f, i = 0) {
   if (type === 'color') {
     const color = normalizeColor(f)
     return color ? { id: `filter-${i}`, type: 'color', ...color } : null
+  }
+  if (type === 'blur') {
+    const strength = clamp(f.strength, 1, 100)
+    return strength ? { id: `filter-${i}`, type: 'blur', strength } : null
+  }
+  if (type === 'outline') {
+    const width = clamp(f.width, 1, 40)
+    const color = /^[0-9a-f]{6}$/i.test(f.color) ? f.color.toLowerCase() : 'ff3b30'
+    return width ? { id: `filter-${i}`, type: 'outline', width, color } : null
   }
   if (type === 'crop') {
     const aspectRatio = Object.hasOwn(ASPECTS, f.aspectRatio) ? f.aspectRatio : null
@@ -139,8 +161,11 @@ export function clipFiltersCrop(filters) {
   return (Array.isArray(filters) ? filters : []).find((f) => f?.type === 'crop') ?? null
 }
 
-/** LUT filters -> MLT filter elements, for a playlist entry. */
-export function clipFiltersMlt(filters) {
+/**
+ * LUT, blur and outline filters -> MLT filter elements, for a playlist entry.
+ * `px` is the output frame's size against 1080 lines.
+ */
+export function clipFiltersMlt(filters, { px = 1 } = {}) {
   const lines = []
   for (const f of Array.isArray(filters) ? filters : []) {
     if (f?.type !== 'lut') continue
@@ -154,5 +179,23 @@ export function clipFiltersMlt(filters) {
       `</filter>`,
     )
   }
+  const { blur, outline } = clipEffects(filters)
+  if (blur)
+    lines.push(
+      `<filter mlt_service="avfilter.gblur">`,
+      `  <property name="av.sigma">${Math.round(blur * px * 100) / 100}</property>`,
+      `</filter>`,
+    )
+  if (outline)
+    lines.push(
+      `<filter mlt_service="avfilter.drawbox">`,
+      `  <property name="av.x">0</property>`,
+      `  <property name="av.y">0</property>`,
+      `  <property name="av.w">iw</property>`,
+      `  <property name="av.h">ih</property>`,
+      `  <property name="av.t">${Math.round(outline.width * px)}</property>`,
+      `  <property name="av.color">0x${outline.color}</property>`,
+      `</filter>`,
+    )
   return lines
 }
