@@ -1,0 +1,19 @@
+[project]
+name = "ave"
+version = "0.0.1"
+requires-python = ">=3.13"
+dependencies = [
+  "numpy",
+  "yt-dlp[default]",
+  # Subtitles: macOS runs openai-whisper (generate-subtitles.darwin.py), everything else faster-whisper.
+  "openai-whisper; sys_platform == 'darwin'",
+  # faster-whisper 1.2.1 cannot open audio with PyAV 17 and later.
+  "av<17; sys_platform != 'darwin'",
+  "ctranslate2==4.9.5; sys_platform != 'darwin'",
+  "faster-whisper==1.2.1; sys_platform != 'darwin'",
+]
+
+[tool.uv]
+# asdf provides Python (.tool-versions): uv uses it and never downloads its own.
+python-preference = "only-system"
+python-downloads = "never"

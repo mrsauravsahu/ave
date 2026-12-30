@@ -26,9 +26,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       bc ca-certificates curl ffmpeg fontconfig fonts-dejavu-core jq melt python3-venv tini \
   && rm -rf /var/lib/apt/lists/*
 
-# faster-whisper 1.2.1 cannot open audio with PyAV 17 and later.
-RUN python3 -m venv /opt/venv \
-  && /opt/venv/bin/pip install --no-cache-dir faster-whisper==1.2.1 "av<17" ctranslate2==4.9.5 "yt-dlp[default]" \
+# Python packages come from pyproject.toml, at the versions in uv.lock. Keep the
+# uv version the same as in .tool-versions.
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
+COPY pyproject.toml uv.lock /tmp/python/
+RUN UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --project /tmp/python --locked --no-cache \
+  && rm -rf /tmp/python \
   && echo "--js-runtimes node" > /etc/yt-dlp.conf
 
 COPY --from=whisper /opt/whisper /opt/whisper

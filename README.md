@@ -84,8 +84,25 @@ git clone https://github.com/<owner>/<repo>.git .assets/luts/<repo>
 ```
 
 Clone the first one before adding packs: it needs `.assets/luts/` to be empty.
-`python3 src/server/scripts/generate-basic-luts.py` writes a few everyday grades to
+`uv run python3 src/server/scripts/generate-basic-luts.py` writes a few everyday grades to
 `.assets/luts/basics/`. An edit whose LUT is not installed renders ungraded.
+
+## Python
+
+asdf installs every language tool at the versions in `.tool-versions`, uv among them,
+and uv installs the Python packages listed in `pyproject.toml` into `.venv/`:
+
+```bash
+asdf plugin add python
+asdf plugin add nodejs
+asdf plugin add uv
+asdf install
+uv sync
+uv run npm start   # start the server this way, so its python3 and yt-dlp are the ones in .venv
+```
+
+Add a package with `uv add <name>`, and commit `pyproject.toml` with `uv.lock`. yt-dlp
+breaks when sites change: update it with `uv lock --upgrade-package yt-dlp`.
 
 ## Ingest
 
