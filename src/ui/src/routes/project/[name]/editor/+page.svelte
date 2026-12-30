@@ -102,6 +102,7 @@
   import FullscreenButton from '$lib/FullscreenButton.svelte'
   import { aiEnabled } from '$lib/servers.svelte'
   import CropStage from '$lib/CropStage.svelte'
+  import TrackBlurModal from '$lib/TrackBlurModal.svelte'
   import { fitBoxToAspect, cropBoxLayout } from '$lib/layer-box'
   import { boxOffsets, maxBox, nearestRatio, pixelAspect, type Box } from '$lib/crop-box'
   import { containLayout } from '$lib/contain-layout'
@@ -5414,6 +5415,8 @@
 
   // --- Keyboard shortcuts ---
   function onKeyDown(e: KeyboardEvent) {
+    // The blur dialog handles its own keys; space and arrows are not for the timeline behind it.
+    if (blurClipId) return
     if (e.key === 'Escape' && (syncPick || syncPlan)) {
       e.preventDefault()
       syncPick = null
@@ -6259,6 +6262,25 @@
     // Keep a selection after the cut, on the half the needle is leaving, so the
     // toolbar stays in clip context instead of snapping back to the root.
     if (selectedClipId === clip.id) selectedClipId = before.id
+  }
+
+  // --- Blur a moving area: the clip plays a blurred copy of its footage ---
+  let blurClipId = $state<string | null>(null)
+  const blurClip = $derived(clips.find((c) => c.id === blurClipId) ?? null)
+  /** The clip has been trimmed out past the stretch that was blurred. */
+  const pastBlur = (c: api.EditorClip) =>
+    !!c.tracked && (c.inTime < c.tracked.start - 0.05 || c.outTime > c.tracked.end + 0.05)
+
+  async function applyBlur(id: string, source: string, tracked: api.TrackedBlur | undefined) {
+    // The copy is a new source: the editor's lists and its transcript come first.
+    try {
+      status = await api.getStatus(name)
+      await runProxies(api.getProxies)
+      srtCache[source] = parseSrt((await api.getSrt(name, source)).content)
+    } catch {
+      /* no transcript, or the server went away: the clip still changes */
+    }
+    clips = clips.map((c) => (c.id === id ? { ...c, source, tracked } : c))
   }
 
   // --- Freeze: hold the frame at the needle for a few seconds ---
@@ -10213,6 +10235,29 @@
                 <SlidersHorizontal aria-hidden="true" />
                 <span class="max-w-[62px] truncate text-[0.65625rem] leading-none text-muted-foreground">Adjust</span>
               </button>
+              {#if !selectedClip.reference && !isStill(selectedClip)}
+                <button
+                  class="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-foreground hover:bg-muted/50 active:bg-muted disabled:opacity-30 [&>svg]:size-[21px] {pastBlur(
+                    selectedClip,
+                  )
+                    ? 'text-destructive'
+                    : selectedClip.tracked
+                      ? 'text-info'
+                      : ''}"
+                  onclick={() => {
+                    if (playingAssembled) togglePlayAssembled()
+                    blurClipId = selectedClip!.id
+                  }}
+                  title={pastBlur(selectedClip)
+                    ? 'This clip now runs past the blurred stretch'
+                    : 'Blur something that moves'}
+                >
+                  <EyeOff aria-hidden="true" />
+                  <span class="max-w-[62px] truncate text-[0.65625rem] leading-none text-muted-foreground">
+                    {pastBlur(selectedClip) ? 'Unblurred' : 'Blur area'}
+                  </span>
+                </button>
+              {/if}
               <button
                 class="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-foreground hover:bg-muted/50 active:bg-muted disabled:opacity-30 [&>svg]:size-[21px]"
                 onclick={freezeClip}
@@ -11162,6 +11207,16 @@
         </div>
       </Dialog.Content>
     </Dialog.Root>
+  {/if}
+
+  {#if blurClip}
+    <TrackBlurModal
+      project={name}
+      clip={blurClip}
+      srcOf={previewUrl}
+      onclose={() => (blurClipId = null)}
+      onapply={(source, tracked) => applyBlur(blurClip!.id, source, tracked)}
+    />
   {/if}
 
   <!-- Overwrite confirmation modal -->

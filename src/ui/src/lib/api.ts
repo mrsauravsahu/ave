@@ -795,6 +795,40 @@ export interface EditorClip {
   zoom?: ClipZoom
   /** Per-clip filters, in the order they apply. Omitted = none. */
   filters?: ClipFilter[]
+  /** Set while `source` is a copy with a moving area blurred. Omitted = plain footage. */
+  tracked?: TrackedBlur
+}
+
+/** A box on one frame of the footage, in fractions of the picture, at second `t` of it. */
+export interface TrackSeed {
+  t: number
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface TrackRequest {
+  source: string
+  start: number
+  end: number
+  seeds: TrackSeed[]
+  blur: number
+  shape: 'rect' | 'ellipse'
+}
+
+/** What made a clip's blurred copy: `source` is the footage it was made from. */
+export type TrackedBlur = TrackRequest
+
+export interface TrackJob {
+  id: string
+  state: 'queued' | 'running' | 'done' | 'failed'
+  progress: number
+  /** The blurred copy, once done. */
+  file?: string
+  /** Stretches the tracker knows it lost, in source seconds. */
+  lost?: [number, number][]
+  error?: string
 }
 
 /**
@@ -2326,4 +2360,24 @@ export async function freezeFrame(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ source, time, duration }),
   })
+}
+
+const tracksUrl = (project: string, id = '') =>
+  `${base}/${encodeURIComponent(project)}/tracks${id ? `/${encodeURIComponent(id)}` : ''}`
+
+export async function startTrack(project: string, request: TrackRequest): Promise<TrackJob> {
+  return json(tracksUrl(project), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  })
+}
+
+export async function getTrack(project: string, id: string): Promise<TrackJob> {
+  return json(tracksUrl(project, id))
+}
+
+/** Best effort: the answer is empty, and a job already gone is as good as cancelled. */
+export async function cancelTrack(project: string, id: string): Promise<void> {
+  await fetch(apiUrl(tracksUrl(project, id)), { method: 'DELETE' }).catch(() => {})
 }
