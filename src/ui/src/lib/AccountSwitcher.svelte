@@ -6,7 +6,9 @@
 	import Check from '@lucide/svelte/icons/check';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import { accounts, setAccount } from '$lib/accounts.svelte';
-	import { serverOnline } from '$lib/servers.svelte';
+	import { useConnection } from '$lib/connection.svelte';
+
+	const connection = useConnection();
 
 	// Scoping is a projects-only idea: footage is global, the edits made from it
 	// belong to a channel. The label says so, so the gap is not read as a bug.
@@ -52,5 +54,5 @@
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 {:else if accounts.loaded}
-	<Button variant="ghost" class="font-normal" href="/settings#accounts" disabled={!serverOnline()}><AtSign size={14} /> Add account</Button>
+	<Button variant="ghost" class="font-normal" href="/settings#accounts" disabled={!connection.online}><AtSign size={14} /> Add account</Button>
 {/if}

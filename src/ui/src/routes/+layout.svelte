@@ -8,7 +8,8 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import '../app.css';
 	import { page } from '$app/state';
-	import { activeServer, aiEnabled, initServers, serverOnline } from '$lib/servers.svelte';
+	import { aiEnabled, initServers } from '$lib/servers.svelte';
+	import { provideConnection } from '$lib/connection.svelte';
 	import { header } from '$lib/header.svelte';
 	import AccountSwitcher from '$lib/AccountSwitcher.svelte';
 	import FullscreenButton from '$lib/FullscreenButton.svelte';
@@ -43,15 +44,13 @@
 	// offers to connect instead.
 	// A server that has answered before is trusted while it is asked again, so a
 	// returning user does not wait on every load.
-	const server = $derived(activeServer());
-	const online = $derived(serverOnline());
-	const connecting = $derived(!!server && server.status === null && !server.app);
+	const connection = provideConnection();
 	const isTop = $derived(TABS.some((t) => t.href === page.url.pathname));
-	const needsServer = $derived(!online && !connecting && !isTop && !isSettings && !isConnect);
+	const needsServer = $derived(!connection.online && !connection.connecting && !isTop && !isSettings && !isConnect);
 	// The connect screen is the setup itself, so it needs no reminder.
-	const showSetup = $derived(!online && !connecting && !isConnect && !needsServer);
+	const showSetup = $derived(!connection.online && !connection.connecting && !isConnect && !needsServer);
 	// The editor fills the screen with its own bar; without a server it is not there.
-	const isEditor = $derived(online && page.url.pathname.endsWith('/editor'));
+	const isEditor = $derived(connection.online && page.url.pathname.endsWith('/editor'));
 
 	const backHref = $derived(
 		isEditor ? `/project/${page.params.name}`
@@ -116,16 +115,16 @@
 				<main class="mx-auto w-full max-w-[75rem] px-4 py-4 sm:px-6 lg:px-8 2xl:max-w-[96rem] {needsServer || isConnect ? 'flex min-h-full flex-col' : ''}">
 					{#if isSettings || isConnect}
 						{@render children()}
-					{:else if connecting}
+					{:else if connection.connecting}
 						<p class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground" role="status">
 							<Spinner class="size-4" /> Looking for your ave server…
 						</p>
 					{:else if needsServer}
 						<ConnectServer />
 					{:else}
-						{#if online && aiEnabled()}<AccountDescriptionAsk />{/if}
+						{#if connection.online && aiEnabled()}<AccountDescriptionAsk />{/if}
 						<!-- A page loads its data as it opens, so it opens again if the server comes or goes. -->
-						{#key online}
+						{#key connection.online}
 							{@render children()}
 						{/key}
 					{/if}

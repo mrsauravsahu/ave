@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import ConnectServer from '$lib/ConnectServer.svelte';
-	import { serverOnline } from '$lib/servers.svelte';
+	import { useConnection } from '$lib/connection.svelte';
+
+	const connection = useConnection();
 
 	// Connecting reloads the page, so this is where a success lands: move on home.
 	$effect(() => {
-		if (serverOnline()) goto('/', { replaceState: true });
+		if (connection.online) goto('/', { replaceState: true });
 	});
 </script>
 

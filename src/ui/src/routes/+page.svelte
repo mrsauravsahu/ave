@@ -26,7 +26,8 @@
 	import ClipThumb from '$lib/ClipThumb.svelte';
 	import GeneratePanel from '$lib/GeneratePanel.svelte';
 	import { header } from '$lib/header.svelte';
-	import { activeServer, aiEnabled, serverOnline } from '$lib/servers.svelte';
+	import { activeServer, aiEnabled } from '$lib/servers.svelte';
+	import { useConnection } from '$lib/connection.svelte';
 	import {
 		getClips,
 		uploadClips,
@@ -54,6 +55,8 @@
 		type DeviceInfo,
 		type LibrarySticky
 	} from '$lib/api';
+
+	const connection = useConnection();
 
 	// The landing surface: generate a project, then the clip pool below it.
 	// Footage comes in on /ingest. No project is needed to get here or to do anything.
@@ -149,7 +152,7 @@
 	);
 
 	async function loadClips(reset = false) {
-		if (!serverOnline()) {
+		if (!connection.online) {
 			loaded = true;
 			return;
 		}
@@ -189,7 +192,7 @@
 		selecting = false;
 		selected = [];
 		if (f === 'ideas') {
-			stickies = serverOnline() ? await getLibraryStickies() : [];
+			stickies = connection.online ? await getLibraryStickies() : [];
 		} else if (f === 'device') {
 			deviceClips = [];
 			await loadDeviceClips(true);
@@ -480,7 +483,7 @@
 <input bind:this={fileInput} type="file" accept="video/*" multiple class="hidden" onchange={handleUpload} />
 
 {#snippet uploadAction()}
-	<Button onclick={() => fileInput?.click()} disabled={uploading || !serverOnline()}>
+	<Button onclick={() => fileInput?.click()} disabled={uploading || !connection.online}>
 		{#if uploading}
 			<Spinner class="size-3.5" /> Uploading… {uploadPct}%
 		{:else}
@@ -718,7 +721,7 @@
 			title="Upload a clip to get started"
 			description="Centre the audio, crop it, trim it. No project needed."
 		>
-			<Button onclick={() => fileInput?.click()} disabled={!serverOnline()}><Upload size={14} /> Upload clips</Button>
+			<Button onclick={() => fileInput?.click()} disabled={!connection.online}><Upload size={14} /> Upload clips</Button>
 			<Button variant="outline" href="/ingest"><Import size={14} /> Ingest from a card</Button>
 		</EmptyState>
 	{:else}
@@ -836,7 +839,7 @@
 <!-- Phone: upload as a FAB, just above the tab bar where a thumb reaches it.
      Hidden while selecting so it never covers the selection's own action. -->
 {#if !selecting}
-	<Button size="lg" class="absolute right-4 bottom-4 z-20 gap-2 rounded-full px-5 shadow-lg md:hidden" onclick={() => fileInput?.click()} disabled={uploading || !serverOnline()} title="Upload clips">
+	<Button size="lg" class="absolute right-4 bottom-4 z-20 gap-2 rounded-full px-5 shadow-lg md:hidden" onclick={() => fileInput?.click()} disabled={uploading || !connection.online} title="Upload clips">
 		{#if uploading}
 			<Spinner class="size-5" /> {uploadPct}%
 		{:else}
