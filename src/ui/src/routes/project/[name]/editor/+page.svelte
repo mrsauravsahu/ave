@@ -2105,7 +2105,8 @@
   const coverTrack = $derived.by(() => {
     let top = -1
     for (const { clip } of overlayClips) {
-      if (hiddenTracks.includes(clip.track ?? 0)) continue
+      // A tracked object is see-through around it, so it covers nothing.
+      if (hiddenTracks.includes(clip.track ?? 0) || clip.cutout) continue
       const l = ensureClipLayout(clip)
       const fills = l.x <= 0 && l.y <= 0 && l.x + l.width >= 100 && l.y + l.height >= 100
       if (fills && layerOpacity(clip, assembledTime) >= 1) top = Math.max(top, clip.track ?? 0)
@@ -6290,7 +6291,8 @@
   /** Note what was tracked on the clip, for later use, and with `toLayer` put the object on its own layer. */
   function keepTracking(base: api.EditorClip, cutout: string, toLayer: boolean) {
     if (toLayer) addCutoutLayer(base, cutout)
-    clips = clips.map((c) => (c.id === base.id ? { ...c, tracking: [...(c.tracking ?? []), cutout] } : c))
+    // The same selection tracked again has the same id: listed once.
+    clips = clips.map((c) => (c.id === base.id ? { ...c, tracking: [...new Set([...(c.tracking ?? []), cutout])] } : c))
   }
 
   /** The tracked object of `base`, on a new top layer, exactly over it and at the same moment. */

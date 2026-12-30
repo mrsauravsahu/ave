@@ -77,13 +77,14 @@ export function cutoutVideo(video: HTMLVideoElement, view: CutoutView) {
           stretch,
         )
       : ''
-    if (path === drawn) return
+    // Redrawn too when the element's style was rewritten (a filter changed),
+    // which drops the clip, and when the outline's path has only just appeared.
+    if (path === drawn && video.style.clipPath && (!line || line.getAttribute('d') === path)) return
     drawn = path
     video.style.clipPath = path ? `path(evenodd, '${path}')` : 'inset(50%)'
     if (line) line.setAttribute('d', path)
   })
   video.style.clipPath = 'inset(50%)'
-  video.dataset.shaped = ''
   return {
     update(next: CutoutView) {
       current = next
@@ -91,7 +92,6 @@ export function cutoutVideo(video: HTMLVideoElement, view: CutoutView) {
     destroy() {
       cancelAnimationFrame(frame)
       video.style.clipPath = ''
-      delete video.dataset.shaped
     },
   }
 }
