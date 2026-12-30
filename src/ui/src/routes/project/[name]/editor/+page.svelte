@@ -6308,7 +6308,13 @@
       track: Math.max(0, ...videoTracks) + 1,
       assembledInTime: at,
       assembledOutTime: at + clipLen(base),
-      layout: base.layout ?? { ...FULL_LAYOUT },
+      // A main clip with a shape of its own sits in a box inside the band: the
+      // object goes in the same box, or it would not land on itself.
+      layout:
+        base.layout ??
+        (base.id === playheadClip?.id
+          ? { x: contentPct.left, y: contentPct.top, width: contentPct.width, height: contentPct.height }
+          : { ...FULL_LAYOUT }),
       rotate: base.rotate,
       zoom: base.zoom,
       ...(filters?.length ? { filters: filters.map((f) => ({ ...f })) } : {}),
