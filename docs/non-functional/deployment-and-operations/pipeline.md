@@ -1,7 +1,3 @@
----
-notion: https://app.notion.com/p/3b68d9b5959f812eb5d4d1204c41eef1
----
-
 # Pipeline
 
 `src/server` (Express) drives the whole workflow over REST. What takes long runs as a

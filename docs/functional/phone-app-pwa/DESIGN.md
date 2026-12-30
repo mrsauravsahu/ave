@@ -1,7 +1,3 @@
----
-notion: https://app.notion.com/p/3b68d9b5959f81248884c6f92f6080f5
----
-
 # AVE UI Design
 
 Design spec for a clean, minimal, mobile-first UI for automated-video-editing (ave).

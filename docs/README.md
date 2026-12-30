@@ -1,7 +1,3 @@
----
-notion: https://app.notion.com/p/3b68d9b5959f803193e3fd76c1c94a69
----
-
 # ave docs
 
 Automated editing of long footage into short videos, self-hosted on your own hardware. Record, drop the SD card on a Pi,
