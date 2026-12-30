@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+// One-shot CLI, no server. Same core as the HTTP front.
+//
+//   bin/genai-editor <project> "<instruction>" [--save-edit] [--plan]
+//                   [--vision] [--max-seconds N] [--model <name>]
+//                   [--library|--no-library] [--no-enhance]
+//                   [--chat]            start/resume an agent chat turn
+//
+// Default: propose cut points and write them to the timeline.
+// --save-edit: build a whole edit and save it under the project's "Edits".
+// --vision: with --save-edit, look at the footage first (slow) and cut against
+//           what the frames actually show.
+// --plan: propose only, write nothing (either mode).
+// --library / --no-library: force the clip library on or off. Left out, it is
+//           opened only when the instruction asks for footage from outside the
+//           project.
+// --auto: read what the instruction asks and act on it: answer a question,
+//           change the open edit's timeline, or create a new saved edit.
+// --no-enhance: plan from the instruction as written. By default it is first
+//           rewritten into an explicit brief for this project (enhance.js);
+//           GENAI_ENHANCE=0 turns that off too.
+// --chat: use the OpenAI SDK agent with tool access and MongoDB chat history.
+//
+//   bin/genai-editor <project> --reels [--plan] [--model <name>]
+//
+// --reels: ready-to-post reels from the clip described in the project's
+//           .ave/reel-request.json (written by the server's reel job): one
+//           look at the top moments, one planning call, saved edits out.
+//
+//   bin/genai-editor --pick-account <clip-dir> --accounts a,b[,c] [--model <name>]
+//
+// --pick-account: which of the accounts an ingested clip's reels are for,
+//           from a few frames and what was said (account-pick.js). Prints
+//           {account (null = none fits), reason, vision}.
+//
+// Prints the result as JSON.
+
+import { DEFAULT_MODEL, createSavedEdit, editProject, runRequest } from "../genai-editor.js";
+import { runAgentTurn } from "../agent.js";
+import { makeReels } from "../reels.js";
+import { pickAccount } from "../account-pick.js";
+import { closeDb } from "../db.js";
+
+const argv = process.argv.slice(2);
+const flags = {
+  plan: false,
+  savedEdit: false,
+  // undefined: nobody said. In --auto the intent read decides; elsewhere it is
+  // off, as it always was. --vision / --no-vision are the explicit overrides.
+  vision: undefined,
+  chat: false,
+  reels: false,
+  pickAccount: null,
+  accounts: [],
+  editId: null,
+  max: null,
+  model: null,
+  maxSeconds: null,
+  library: undefined,
+  enhance: undefined,
+  auto: false,
+};
+const rest = [];
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (a === "--plan" || a === "--dry-run") flags.plan = true;
+  else if (a === "--save-edit" || a === "--edit") flags.savedEdit = true;
+  else if (a === "--vision") flags.vision = true;
+  else if (a === "--no-vision") flags.vision = false;
+  else if (a === "--chat") flags.chat = true;
+  else if (a === "--reels") flags.reels = true;
+  else if (a === "--pick-account") flags.pickAccount = argv[++i];
+  else if (a === "--accounts") flags.accounts = String(argv[++i] ?? "").split(",").filter(Boolean);
+  else if (a === "--edit-id") flags.editId = argv[++i];
+  else if (a === "--max") flags.max = Number(argv[++i]);
+  else if (a === "--library") flags.library = true;
+  else if (a === "--no-library") flags.library = false;
+  else if (a === "--no-enhance") flags.enhance = false;
+  else if (a === "--auto") flags.auto = true;
+  else if (a === "--model") flags.model = argv[++i];
+  else if (a.startsWith("--model=")) flags.model = a.slice("--model=".length);
+  else if (a === "--max-seconds") flags.maxSeconds = Number(argv[++i]);
+  else if (a.startsWith("--max-seconds=")) flags.maxSeconds = Number(a.slice("--max-seconds=".length));
+  else rest.push(a);
+}
+
+const [project, ...words] = rest;
+const instruction = words.join(" ").trim();
+if (flags.pickAccount) {
+  try {
+    const result = await pickAccount(flags.pickAccount, { accounts: flags.accounts, model: flags.model || DEFAULT_MODEL() });
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(0);
+  } catch (err) {
+    console.error(`genai-editor: ${err.message}`);
+    process.exit(1);
+  }
+}
+if (project && flags.reels) {
+  try {
+    const result = await makeReels(project, { model: flags.model || DEFAULT_MODEL(), save: !flags.plan });
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(0);
+  } catch (err) {
+    console.error(`genai-editor: ${err.message}`);
+    process.exit(1);
+  }
+}
+if (!project || !instruction) {
+  console.error(
+    'usage: genai-editor <project> "<instruction>" [--save-edit] [--vision|--no-vision] [--plan] [--max-seconds N] [--model <name>] [--library|--no-library] [--no-enhance] [--auto] [--chat]',
+  );
+  process.exit(2);
+}
+
+try {
+  if (flags.chat) {
+    const result = await runAgentTurn(project, instruction);
+    console.log(JSON.stringify(result, null, 2));
+    await closeDb();
+    process.exit(0);
+  }
+
+  const model = flags.model || DEFAULT_MODEL();
+  const opts = { model, maxSeconds: flags.maxSeconds, library: flags.library, enhance: flags.enhance };
+  const result = flags.auto
+    ? await runRequest(project, instruction, { ...opts, vision: flags.vision, save: !flags.plan, apply: !flags.plan })
+    : flags.savedEdit
+    ? await createSavedEdit(project, instruction, { ...opts, vision: flags.vision === true, save: !flags.plan })
+    : await editProject(project, instruction, { ...opts, apply: !flags.plan });
+  console.log(JSON.stringify(result, null, 2));
+  await closeDb();
+} catch (err) {
+  console.error(`genai-editor: ${err.message}`);
+  await closeDb().catch(() => {});
+  process.exit(1);
+}
