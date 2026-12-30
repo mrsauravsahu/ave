@@ -830,6 +830,13 @@ export interface TrackRequest {
 /** What made a clip's blurred copy: `source` is the footage it was made from. */
 export type TrackedBlur = TrackRequest
 
+/** What the tracker followed: one [x, y, w, h, found] box per frame, `fps` a second from `start`. */
+export interface Track {
+  start: number
+  fps: number
+  boxes: number[][]
+}
+
 export interface TrackJob {
   id: string
   state: 'queued' | 'running' | 'done' | 'failed'
@@ -838,6 +845,8 @@ export interface TrackJob {
   file?: string
   /** Stretches the tracker knows it lost, in source seconds. */
   lost?: [number, number][]
+  /** The boxes followed, once done. */
+  track?: Track
   error?: string
 }
 

@@ -10,10 +10,12 @@
     outline: Outline
     /** No new gestures, while one is being worked out or nothing may change. */
     locked: boolean
-    ontap: (point: [number, number]) => void
-    onloop: (loop: [number, number][]) => void
+    /** How dark the rest of the frame goes. */
+    shade?: number
+    ontap?: (point: [number, number]) => void
+    onloop?: (loop: [number, number][]) => void
   }
-  let { outline, locked, ontap, onloop }: Props = $props()
+  let { outline, locked, shade = 0.65, ontap, onloop }: Props = $props()
 
   /** A press that stays within this many px is a tap; wider, it is a circle. */
   const TAP = 12
@@ -53,8 +55,8 @@
       stop()
       if (reach <= TAP) {
         dot = points[0]
-        ontap(points[0])
-      } else if (points.length >= 3) onloop(points)
+        ontap?.(points[0])
+      } else if (points.length >= 3) onloop?.(points)
     }
     const cancel = () => stop()
     target.addEventListener('pointermove', move)
@@ -73,13 +75,13 @@
 >
   <svg class="pointer-events-none h-full w-full" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
     {#if rings}
-      <path d="M0 0H1V1H0Z{rings}" fill="black" fill-opacity="0.65" fill-rule="evenodd" />
+      <path d="M0 0H1V1H0Z{rings}" fill="black" fill-opacity={shade} fill-rule="evenodd" />
       <path
         data-testid="track-outline"
         d={rings}
         fill="none"
         stroke="var(--color-red-500)"
-        stroke-width="3"
+        stroke-width="2"
         stroke-linejoin="round"
         vector-effect="non-scaling-stroke"
       />

@@ -78,7 +78,7 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 - Delete a layer from its panel (video, text or shape): the ones above come down, references to it go too; V1 is emptied instead
 - A hidden video layer is a thin row without pictures until it is shown again
 - A click on empty timeline (a gap, bare track, between rows, past either end) deselects; the ruler keeps the selection
-- Blur a moving area: outline it on one frame in red and confirm, it is tracked over the clip's stretch (30 s cap) into a blurred copy the clip plays; fix it from any frame where the box slid off
+- Blur a moving area: tap or circle it on one frame (a local model outlines it; + and - adjust), a bar fills while it is tracked over the clip's stretch (30 s cap, 300 s on a capable server), the result plays with its outline and Done gives it to the clip; fix it from any frame where it slid off
 - Per-clip LUT, from packs the user clones into `.assets/luts/`; ave ships none
 - Per-clip colour grading, phone first: Filter (the LUT library as a swipeable strip, with a strength) and Adjust (exposure, contrast, highlights, shadows, saturation, warmth, tint); hold to compare with the original, apply to all clips; main-track clips preview it, the render applies it
 - Freely layered overlays, multi-track PiP
@@ -106,7 +106,7 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 - TODO: Trims show their gap changes while dragging
 - TODO: One dialog for audio layers
 - TODO: Image overlays
-- TODO: Track any area or object (a dashboard, a person, a number plate) and attach effects that follow it (blur first), locally, up to a configurable length (`AVE_TRACK_MAX_SECONDS`, default 30 s)
+- TODO: Track any area or object (a dashboard, a person, a number plate) and attach effects that follow it (blur first), locally, up to a configurable length (`AVE_TRACK_MAX_SECONDS`; default 30 s, 300 s on a capable machine)
 - TODO: Stabilise a shaky clip from its own motion or the camera's gyro data, optionally locked to a tracked area, locally, up to a configurable length (`AVE_STABILISE_MAX_SECONDS`, default 30 s)
 - TODO: Transitions between clips, with a set duration
 - TODO: Zoom that moves over time (a start and an end zoom per clip)
