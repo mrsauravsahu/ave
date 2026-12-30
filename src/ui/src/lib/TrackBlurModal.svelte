@@ -194,7 +194,12 @@
           onpause={() => (playing = false)}
         ></video>
         {#if !copy}
-          <TrackBox {box} round={shape === 'ellipse'} locked={confirming || working} onchange={(b) => (box = b)} />
+          <TrackBox
+            {box}
+            round={shape === 'ellipse'}
+            locked={confirming || working}
+            onchange={(b) => (box = b)}
+          />
         {/if}
       </div>
     </div>
