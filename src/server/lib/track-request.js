@@ -1,6 +1,5 @@
-// What a tracking request may ask for, and what the copy it makes is called.
+// What selecting and tracking requests may ask for.
 
-import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -19,7 +18,6 @@ export const VIDEO_RE = /\.(mp4|mov|avi|mkv|webm)$/i
 const MAX_SEEDS = 20
 const MAX_RINGS = 8
 const MAX_RING_POINTS = 400
-const SHAPES = ['rect', 'ellipse', 'outline']
 
 const fraction = (v) => Number.isFinite(v) && v >= 0 && v <= 1
 const isPath = (p, most) =>
@@ -61,7 +59,7 @@ export function readSelection(body, publicDir) {
 
 /** The request as a job's settings, or `{ error }` saying what is wrong with it. */
 export function readRequest(body, publicDir) {
-  const { source, blur = 30, shape = 'rect' } = body ?? {}
+  const { source } = body ?? {}
   const wrong = sourceError(source, publicDir)
   if (wrong) return { error: wrong }
   const start = Number(body.start)
@@ -73,27 +71,10 @@ export function readRequest(body, publicDir) {
       error: `Tracking is capped at ${maxSeconds()} s (AVE_TRACK_MAX_SECONDS). Pick a shorter stretch.`,
     }
   const given = Array.isArray(body.seeds) ? body.seeds : []
-  if (!given.every((s) => !s?.outline || (isOutline(s.outline) && s.outline.length)))
-    return { error: 'a seed outline must be rings of [x, y] fractions' }
-  const seeds = given.map((s) => (s?.outline ? { ...s, ...boundsOf(s.outline) } : s))
-  const ok = (s) => s?.t >= start && s.t <= end && [s.x, s.y].every(fraction) && s.w > 0 && s.h > 0
-  if (!seeds.length || seeds.length > MAX_SEEDS || !seeds.every(ok))
-    return { error: `seeds must be 1 to ${MAX_SEEDS} boxes { t, x, y, w, h } inside start..end` }
-  return {
-    source,
-    start,
-    end,
-    seeds: seeds.map(({ t, x, y, w, h, outline }) => ({ t, x, y, w, h, ...(outline && { outline }) })),
-    blur: Math.min(100, Math.max(1, Number(blur) || 30)),
-    shape: SHAPES.includes(shape) ? shape : 'rect',
-  }
-}
-
-/** The copy's name: the same request on the same file makes the same copy. */
-export function copyName(request, mtimeMs) {
-  const hash = createHash('sha1')
-    .update(JSON.stringify([request, mtimeMs]))
-    .digest('hex')
-  const base = request.source.replace(VIDEO_RE, '').replace(/\.tracked-[0-9a-f]{8}$/, '')
-  return `${base}.tracked-${hash.slice(0, 8)}.mp4`
+  const ok = (s) => s?.t >= start && s.t <= end && isOutline(s.outline) && s.outline.length > 0
+  if (!given.length || given.length > MAX_SEEDS || !given.every(ok))
+    return { error: `seeds must be 1 to ${MAX_SEEDS} selections { t, outline } inside start..end` }
+  // The tracker follows the box around each outline.
+  const seeds = given.map(({ t, outline }) => ({ t, ...boundsOf(outline), outline }))
+  return { source, start, end, seeds }
 }

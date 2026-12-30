@@ -1,6 +1,7 @@
 import { existsSync } from 'fs'
 import path from 'path'
 import { Router } from 'express'
+import { readCutout } from '../lib/cutout.js'
 import { projectPath } from '../lib/pipeline.js'
 import { selectArea } from '../lib/selection.js'
 import { cancelTrackJob, createTrackJob, getTrackJob } from '../lib/track-jobs.js'
@@ -28,6 +29,12 @@ router.post('/select', async (req, res) => {
   } catch (e) {
     if (!abort.signal.aborted) res.status(500).json({ error: e.message })
   }
+})
+
+router.get('/cutouts/:id', (req, res) => {
+  const cutout = readCutout(projectPath(req.params.name), req.params.id)
+  if (!cutout) return res.status(404).json({ error: 'Cutout not found' })
+  res.json(cutout)
 })
 
 router.get('/:id', (req, res) => {

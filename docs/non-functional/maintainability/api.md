@@ -75,36 +75,42 @@ A text overlay may also set `font`, `fontWeight`, `color` (`"#ffd21f"`) and
 `background` (`"#000000"` with `backgroundOpacity`, or `null` for no box). `outline` (px at preview scale, default 3; 0 for none) for thin type over a bright picture.
 `videoVolume` scales only the footage's own sound; `audioClips` (music) keep their level.
 
-## Tracked blur
+## Tracked objects
 
-Blurs a moving area into a copy of a video. A clip then plays the copy instead of
-its source, so crops, speed, grade and render work on it as on any other video.
+Follows something through a stretch of a video. The result is a cutout: data the
+editor puts on its own video layer, which shows that object alone, see-through
+everywhere else.
 
 | Method | Path | Does |
 |---|---|---|
 | POST | `/api/projects/:name/tracks/select` | `{ source, t, add?, point \| loop, outline? }` — `{ outline }` of what was tapped or circled |
-| POST | `/api/projects/:name/tracks` | `{ source, start, end, seeds: [{ t, x, y, w, h, outline? }], blur?, shape? }` — starts a job, `202 { id, state, progress }` |
-| GET | `/api/projects/:name/tracks/:id` | `{ id, state: queued\|running\|done\|failed, progress, file?, lost?, track?, error? }` |
+| POST | `/api/projects/:name/tracks` | `{ source, start, end, seeds: [{ t, outline }] }` — starts a job, `202 { id, state, progress }` |
+| GET | `/api/projects/:name/tracks/:id` | `{ id, state: queued\|running\|done\|failed, progress, cutout?, lost?, track?, error? }` |
 | DELETE | `/api/projects/:name/tracks/:id` | Cancels the job |
-
-`seeds` are boxes in fractions of the upright picture, at a second of the source.
-The first is tracked backwards and forwards; each later one restarts the tracker
-there, to correct it. `blur` is 1 to 100 (default 30), `shape` is `rect`,
-`ellipse` or `outline`. With `outline` the blur takes the seed's outline, moved
-and scaled with the tracked box; it does not turn or change form with the object.
-The stretch `start`..`end` is capped at `AVE_TRACK_MAX_SECONDS`. Unset, it is
-300 s on a machine with 8 or more cores and 16 GB or more of memory, and 30 s
-otherwise. `file` is the copy in `public/`, `<name>.tracked-<hash>.mp4`, which
-new drafts leave out. Jobs are held in memory and run one at a time.
+| GET | `/api/projects/:name/tracks/cutouts/:id` | `{ source, seeds, track }` |
 
 `select` outlines the thing at `point` (`[x, y]`) or inside `loop` (a list of
 them) on the frame at second `t`, and adds it to `outline`, or takes it away when
-`add` is false. An outline is rings of `[x, y]` fractions; a ring inside another
-is a hole. The model is EfficientSAM-Ti (Apache-2.0, from OpenCV's model zoo),
-run on the server and fetched to `AVE_SEGMENT_MODEL` on first use.
+`add` is false. An outline is rings of `[x, y]` fractions of the upright picture;
+a ring inside another is a hole. The model is EfficientSAM-Ti (Apache-2.0, from
+OpenCV's model zoo), run on the server and fetched to `AVE_SEGMENT_MODEL` on
+first use.
 
-`lost` lists the stretches the tracker knows it lost, where the blur stays where it
-last was. It does not always know: watch the whole stretch before publishing.
+Seeds are selections at a second of the source. The first is tracked backwards
+and forwards from the box around it; each later one restarts the tracker there,
+to correct it. The outline moves and scales with the tracked box; it does not
+turn or change form with the object. The stretch `start`..`end` is capped at
+`AVE_TRACK_MAX_SECONDS`. Unset, it is 300 s on a machine with 8 or more cores
+and 16 GB or more of memory, and 30 s otherwise. Jobs are held in memory and run
+one at a time; cutouts are files in the project's `.ave/cutouts`.
+
+`lost` lists the stretches the tracker knows it lost, where the outline stays
+where it last was. It does not always know: watch the whole stretch.
+
+A clip with `cutout: { id }` renders as that object alone. Its `blur`
+(`{ strength }`) and `outline` (`{ width, color }`) filters then apply to the
+object; on any other clip they blur or frame the whole picture. Both are px at
+1080 lines.
 
 ## Ingest
 
