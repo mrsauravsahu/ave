@@ -204,6 +204,7 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 - Every download works installed
 - One server and one on-device server connected at a time, each picked by radio in Settings; the type comes from /health; Off disconnects that kind
 - Full screen button for a plain browser tab (not shown in an installed app)
+- Suggests adding ave to the home screen on a phone or tablet browser, until dismissed
 - Phone editor in the style of Edits: Export and quality chip in the header, undo/redo in the transport row, filmstrip clips with a yellow selection
 - TODO: The rest of the Edits look: taller timeline with a full-height needle, + at the end of the main track, X to close, keyframes
 - TODO: A real LUT preview on the phone (plays and scrubs, matches the render)

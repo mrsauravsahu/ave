@@ -15,6 +15,7 @@
 	import FullscreenButton from '$lib/FullscreenButton.svelte';
 	import AccountDescriptionAsk from '$lib/AccountDescriptionAsk.svelte';
 	import ConnectServer from '$lib/ConnectServer.svelte';
+	import InstallPrompt from '$lib/InstallPrompt.svelte';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import { loadAccounts } from '$lib/accounts.svelte';
 	let { children } = $props();
@@ -101,6 +102,8 @@
 		{/if}
 	</header>
 	{/if}
+
+	<InstallPrompt show={isTop} />
 
 	{#if isEditor}
 		<div class="min-h-0 flex-1 overflow-hidden">
