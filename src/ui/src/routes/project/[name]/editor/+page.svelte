@@ -6267,9 +6267,14 @@
   // --- Blur a moving area: the clip plays a blurred copy of its footage ---
   let blurClipId = $state<string | null>(null)
   const blurClip = $derived(clips.find((c) => c.id === blurClipId) ?? null)
-  /** The clip has been trimmed out past the stretch that was blurred. */
-  const pastBlur = (c: api.EditorClip) =>
-    !!c.tracked && (c.inTime < c.tracked.start - 0.05 || c.outTime > c.tracked.end + 0.05)
+  /** The rail's blur button for the selected clip; it warns when the clip was trimmed out past the blur. */
+  const blurButton = $derived.by(() => {
+    const t = selectedClip?.tracked
+    if (!t) return { tone: '', label: 'Blur area', title: 'Blur something that moves' }
+    if (selectedClip.inTime < t.start - 0.05 || selectedClip.outTime > t.end + 0.05)
+      return { tone: 'text-destructive', label: 'Unblurred', title: 'This clip now runs past the blurred stretch' }
+    return { tone: 'text-info', label: 'Blur area', title: 'Change or remove the blur' }
+  })
 
   async function applyBlur(id: string, source: string, tracked: api.TrackedBlur | undefined) {
     // The copy is a new source: the editor's lists and its transcript come first.
@@ -10237,24 +10242,16 @@
               </button>
               {#if !selectedClip.reference && !isStill(selectedClip)}
                 <button
-                  class="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-foreground hover:bg-muted/50 active:bg-muted disabled:opacity-30 [&>svg]:size-[21px] {pastBlur(
-                    selectedClip,
-                  )
-                    ? 'text-destructive'
-                    : selectedClip.tracked
-                      ? 'text-info'
-                      : ''}"
+                  class="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-foreground hover:bg-muted/50 active:bg-muted disabled:opacity-30 [&>svg]:size-[21px] {blurButton.tone}"
                   onclick={() => {
                     if (playingAssembled) togglePlayAssembled()
                     blurClipId = selectedClip!.id
                   }}
-                  title={pastBlur(selectedClip)
-                    ? 'This clip now runs past the blurred stretch'
-                    : 'Blur something that moves'}
+                  title={blurButton.title}
                 >
                   <EyeOff aria-hidden="true" />
                   <span class="max-w-[62px] truncate text-[0.65625rem] leading-none text-muted-foreground">
-                    {pastBlur(selectedClip) ? 'Unblurred' : 'Blur area'}
+                    {blurButton.label}
                   </span>
                 </button>
               {/if}
