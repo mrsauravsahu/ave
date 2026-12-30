@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { blurTrack, boxAt, drawMask, isTrackedCopy, lostStretches, probeVideo } from './tracked-blur.js'
+import { blurTrack, boxAt, drawMask, isTrackedCopy, lostStretches, outlineAt, probeVideo } from './tracked-blur.js'
 
 const W = 640
 const H = 360
@@ -123,4 +123,38 @@ test('knows its own copies from footage', () => {
   assert.ok(isTrackedCopy('ride.tracked-0a1b2c3d.mp4'))
   assert.ok(!isTrackedCopy('ride.mp4'))
   assert.ok(!isTrackedCopy('tracked-ride.mp4'))
+})
+
+test('an outline moves and grows with the tracked box, each seed from its own frame', () => {
+  const square = [
+    [0.1, 0.1],
+    [0.3, 0.1],
+    [0.3, 0.3],
+    [0.1, 0.3],
+  ]
+  const seeds = [
+    { t: 2, x: 0.5, y: 0.5, w: 0.2, h: 0.2, outline: [square.map(([x, y]) => [x + 0.4, y + 0.4])] },
+    { t: 1, x: 0.1, y: 0.1, w: 0.2, h: 0.2, outline: [square] },
+  ]
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is ${b}`)
+  // Twice as big and elsewhere, with a twentieth of margin on each side.
+  const [[first]] = outlineAt(seeds, 1.5, [0.4, 0.2, 0.4, 0.4])
+  near(first[0], 0.38)
+  near(first[1], 0.18)
+  near(outlineAt(seeds, 0, [0.1, 0.1, 0.2, 0.2])[0][0][0], 0.09)
+  near(outlineAt(seeds, 2, [0.5, 0.5, 0.2, 0.2])[0][0][0], 0.49)
+  assert.equal(outlineAt([{ t: 0, x: 0, y: 0, w: 1, h: 1 }], 0, [0, 0, 1, 1]), null)
+})
+
+test('the mask follows the outline and keeps its holes', () => {
+  const ring = (a, b) => [
+    [a, a],
+    [b, a],
+    [b, b],
+    [a, b],
+  ]
+  const mask = drawMask(100, 100, [0.2, 0.2, 0.6, 0.6], 'outline', [ring(0.2, 0.8), ring(0.4, 0.6)])
+  assert.equal(mask[30 * 100 + 30], 255)
+  assert.equal(mask[50 * 100 + 50], 0)
+  assert.equal(mask[10 * 100 + 10], 0)
 })

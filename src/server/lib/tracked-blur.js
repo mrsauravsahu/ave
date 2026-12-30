@@ -29,10 +29,50 @@ export function boxAt(track, t) {
   return [0, 1, 2, 3].map((n) => a[n] + (b[n] - a[n]) * k)
 }
 
-/** A grey picture that is white where `box` (fractions) is to be blurred. */
-export function drawMask(width, height, box, shape) {
+/**
+ * The outline that was selected, carried to where the tracked `box` is at `t`:
+ * moved and scaled with it. Each seed's outline holds from its own frame on, the
+ * first one also before it. Null where the seed has none.
+ */
+export function outlineAt(seeds, t, box) {
+  const ordered = [...seeds].sort((a, b) => a.t - b.t)
+  const seed = ordered.findLast((s) => s.t <= t) ?? ordered[0]
+  if (!seed?.outline) return null
+  const [x, y, w, h] = box
+  const grow = 1 + 2 * MARGIN
+  // Where a point of the seed's box lands, pushed out from the middle by the margin.
+  const carry = (v, from, size, to, toSize) => to + toSize / 2 + ((v - from) / size - 0.5) * grow * toSize
+  return seed.outline.map((ring) =>
+    ring.map(([px, py]) => [carry(px, seed.x, seed.w, x, w), carry(py, seed.y, seed.h, y, h)]),
+  )
+}
+
+/** White inside `rings` (fractions), where a ring within another cuts a hole. */
+function fillRings(mask, width, height, rings) {
+  for (let row = 0; row < height; row++) {
+    const y = (row + 0.5) / height
+    const crossings = []
+    for (const ring of rings) {
+      ring.forEach(([ax, ay], i) => {
+        const [bx, by] = ring[(i + 1) % ring.length]
+        if (ay <= y !== by <= y) crossings.push((ax + ((y - ay) / (by - ay)) * (bx - ax)) * width)
+      })
+    }
+    crossings.sort((a, b) => a - b)
+    for (let i = 0; i + 1 < crossings.length; i += 2) {
+      const from = Math.max(Math.round(crossings[i]), 0)
+      const to = Math.min(Math.round(crossings[i + 1]), width)
+      if (to > from) mask.fill(255, row * width + from, row * width + to)
+    }
+  }
+  return mask
+}
+
+/** A grey picture that is white where `box` (fractions), or `outline` when there is one, is to be blurred. */
+export function drawMask(width, height, box, shape, outline) {
   const mask = Buffer.alloc(width * height)
   if (!box) return mask
+  if (shape === 'outline' && outline) return fillRings(mask, width, height, outline)
   const [x, y, w, h] = box
   const left = (x - w * MARGIN) * width
   const right = (x + w * (1 + MARGIN)) * width
@@ -157,7 +197,13 @@ export function blurArgs(input, out, video, { sigma, firstFrame, lastFrame, mask
  * Write `out`: `input` with the tracked box blurred for the length of the track.
  * `blur` is 1..100, in px for a picture 1080 on its short side.
  */
-export async function blurTrack(input, out, track, { blur = 30, shape = 'rect' } = {}, { onProgress, signal } = {}) {
+export async function blurTrack(
+  input,
+  out,
+  track,
+  { blur = 30, shape = 'rect', seeds = [] } = {},
+  { onProgress, signal } = {},
+) {
   const video = await probeVideo(input)
   const maskWidth = even(video.width / MASK_SCALE)
   const maskHeight = even(video.height / MASK_SCALE)
@@ -191,9 +237,12 @@ export async function blurTrack(input, out, track, { blur = 30, shape = 'rect' }
     const feed = () => {
       // One empty mask after the last: it is what the rest of the video keeps seeing.
       while (frame <= count) {
-        const box = frame < count ? boxAt(track, (firstFrame + frame) / video.fps) : null
+        const t = (firstFrame + frame) / video.fps
+        const box = frame < count ? boxAt(track, t) : null
+        const outline = box && shape === 'outline' ? outlineAt(seeds, t + 0.5 / video.fps, box) : null
         frame++
-        if (!proc.stdin.write(drawMask(maskWidth, maskHeight, box, shape))) return proc.stdin.once('drain', feed)
+        if (!proc.stdin.write(drawMask(maskWidth, maskHeight, box, shape, outline)))
+          return proc.stdin.once('drain', feed)
       }
       proc.stdin.end()
     }
