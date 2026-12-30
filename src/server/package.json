@@ -1,0 +1,20 @@
+{
+	"name": "ave-server",
+	"private": true,
+	"license": "WTFPL",
+	"version": "0.0.1",
+	"type": "module",
+	"scripts": {
+		"start": "node index.js",
+		"dev": "AVE_OPENAI_COMPATIBLE_API_BASE_URL=${AVE_OPENAI_COMPATIBLE_API_BASE_URL:-http://127.0.0.1:8080} AVE_VISION_BASE_URL=${AVE_VISION_BASE_URL:-http://127.0.0.1:8080} AVE_GENAI_MODEL=${AVE_GENAI_MODEL:-mlx-community/Qwen3.8-27B-4bit} node --watch index.js"
+	},
+	"dependencies": {
+		"cors": "^2.8.6",
+		"express": "^4.22.1",
+		"mongodb": "^6.22.0",
+		"multer": "^1.4.5-lts.2",
+		"pino": "^10.4.0",
+		"pino-http": "^11.0.0",
+		"pino-pretty": "^13.2.0"
+	}
+}
