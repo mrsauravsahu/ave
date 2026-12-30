@@ -21,8 +21,14 @@ test('fills in the blur and shape of a request', (t) => {
 })
 
 test('refuses a stretch over the cap, naming the setting', (t) => {
-  const { error } = readRequest({ ...body, end: maxSeconds() + 1 }, publicDir(t))
-  assert.match(error, /30 s \(AVE_TRACK_MAX_SECONDS\)/)
+  t.after(() => delete process.env.AVE_TRACK_MAX_SECONDS)
+  process.env.AVE_TRACK_MAX_SECONDS = '45'
+  const { error } = readRequest({ ...body, end: 46 }, publicDir(t))
+  assert.match(error, /45 s \(AVE_TRACK_MAX_SECONDS\)/)
+})
+
+test('the cap without a setting follows what the machine can take', () => {
+  assert.ok([30, 300].includes(maxSeconds()))
 })
 
 test('refuses a source outside the project, a missing one and a box outside the stretch', (t) => {

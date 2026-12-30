@@ -2,10 +2,14 @@
 
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
-/** The longest stretch one job may track, seconds: it runs on home hardware. */
-export const maxSeconds = () => Number(process.env.AVE_TRACK_MAX_SECONDS) || 30
+/** Cores and memory to spare: the tracker holds every frame of the stretch while it works. */
+const capable = () => os.availableParallelism() >= 8 && os.totalmem() >= 15 * 1024 ** 3
+
+/** The longest stretch one job may track, seconds: longer where the machine can take it. */
+export const maxSeconds = () => Number(process.env.AVE_TRACK_MAX_SECONDS) || (capable() ? 300 : 30)
 
 export const VIDEO_RE = /\.(mp4|mov|avi|mkv|webm)$/i
 const MAX_SEEDS = 20

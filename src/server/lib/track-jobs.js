@@ -19,7 +19,15 @@ const jobs = new Map()
 let tail = Promise.resolve()
 
 /** What a job looks like from outside. */
-const view = ({ id, state, progress, file, lost, error }) => ({ id, state, progress, file, lost, error })
+const view = ({ id, state, progress, file, lost, track, error }) => ({
+  id,
+  state,
+  progress,
+  file,
+  lost,
+  track,
+  error,
+})
 
 export function getTrackJob(project, id) {
   const job = jobs.get(id)
@@ -80,7 +88,8 @@ async function run(job, request) {
     carryOver(job.project, request.source, file)
     // The copy is H.264 at the source's depth, which a phone may not play: the editor previews its proxy.
     startProxy(job.project, file)
-    Object.assign(job, { state: 'done', progress: 1, file, lost: lostStretches(track) })
+    // The boxes go back too, so the editor can draw what was followed over the copy.
+    Object.assign(job, { state: 'done', progress: 1, file, lost: lostStretches(track), track })
     log.info({ project: job.project }, `${job.project}: blurred ${request.source} into ${file} in ${since(t0)}ms`)
   } catch (e) {
     rmSync(part, { force: true })
