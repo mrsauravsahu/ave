@@ -4,7 +4,7 @@ notion: https://app.notion.com/p/3b68d9b5959f803193e3fd76c1c94a69
 
 # ave docs
 
-Automated editing for long D-Log motorcycle footage, self-hosted on your own hardware. Record, drop the SD card on a Pi,
+Automated editing of long footage into short videos, self-hosted on your own hardware. Record, drop the SD card on a Pi,
 review key moments in a phone browser, render on the PC's GPU.
 
 | Doc | What it answers |
@@ -26,8 +26,7 @@ review key moments in a phone browser, render on the PC's GPU.
 ## Layout
 
 Folders follow [feature-map.md](feature-map.md): `functional/` and `non-functional/`, then one
-folder per epic that has a doc. This folder is the Obsidian vault
-(`docker compose -f ../docker-compose.obsidian.yml up`), so name notes by their file name:
+folder per epic that has a doc. This folder is an Obsidian vault, so name notes by their file name:
 `[[editor]]` keeps working wherever the file moves.
 
 | Folder | Docs |
