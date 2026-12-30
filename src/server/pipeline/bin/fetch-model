@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Download a whisper.cpp GGML model into $AVE_MEDIA/models.
+# Models live on the media volume, not in ~/.cache, so packaging changes nothing
+# about how they are loaded.
+#
+# Usage: fetch-model <name>   e.g. base.en, large-v3, silero-v5.1.2
+set -euo pipefail
+
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../stages" && pwd)/lib.sh"
+
+name="${1:-}"
+[ -n "$name" ] || die "usage: fetch-model <name>"
+
+# The VAD model lives in its own repo; every whisper model shares one.
+case "$name" in
+  silero-*) repo="ggml-org/whisper-vad" ;;
+  *)        repo="ggerganov/whisper.cpp" ;;
+esac
+url="https://huggingface.co/$repo/resolve/main/ggml-$name.bin"
+dest="$MODELS_DIR/ggml-$name.bin"
+
+if [ -s "$dest" ]; then
+  log "model already present: $dest"
+  exit 0
+fi
+
+mkdir -p "$MODELS_DIR"
+log "downloading $name -> $dest"
+curl -fL --progress-bar -o "$dest.part" "$url"
+mv -f "$dest.part" "$dest"
+log "done: $(du -h "$dest" | cut -f1)"

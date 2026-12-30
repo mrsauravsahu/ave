@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# ave-stage <stage> <source-id>
+#
+# The run contract. A container entrypoint and a Kubernetes Job command are this
+# same line, which is why it is pinned down before any packaging happens.
+set -euo pipefail
+
+STAGES="$(cd "$(dirname "${BASH_SOURCE[0]}")/../stages" && pwd)"
+
+usage() {
+  cat >&2 <<'EOF'
+usage: ave-stage <stage> <arg>
+
+  ingest     <source-id>     .LRF -> proxy, audio, peaks, transcript, segments; cut master
+  detect-speech <source-id>  which channel carries the voice (fast model, per channel)
+  transcribe <source-id>     authoritative large pass
+  index      <source-id>     clip type + moment index for an ingested source
+  render     <project-name>  melt render
+  reconcile  [--once]        scan input/ and ingest what is missing
+
+env: AVE_MEDIA AVE_DEVICE AVE_ENCODER AVE_FAST_MODEL AVE_LARGE_MODEL AVE_VAD_MODEL
+EOF
+  exit 64
+}
+
+stage="${1:-}"; shift || true
+case "$stage" in
+  ingest|detect-speech|transcribe|index|render|reconcile) ;;
+  *) usage ;;
+esac
+
+exec "$STAGES/$stage.sh" "$@"
