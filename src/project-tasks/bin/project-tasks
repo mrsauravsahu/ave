@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+// project-tasks project   <project-path> --template <template-path>
+// project-tasks subtitles <project-path> [--language <lang>] [video...]
+
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { createProject, generateSubtitles } from "../project-tasks.js";
+
+const USAGE = `usage: project-tasks project   <project-path> --template <template-path>
+       project-tasks subtitles <project-path> [--language <lang>] [video...]`;
+
+try {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { template: { type: "string" }, language: { type: "string" } },
+  });
+  const [task, project, ...files] = positionals;
+  if (task === "project" && project && values.template) {
+    createProject(path.resolve(project), path.resolve(values.template));
+  } else if (task === "subtitles" && project) {
+    generateSubtitles(path.resolve(project), { files, language: values.language });
+  } else {
+    console.error(USAGE);
+    process.exit(2);
+  }
+  console.log(`${task} task completed.`);
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
