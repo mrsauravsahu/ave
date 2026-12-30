@@ -1566,6 +1566,16 @@ Also here: the developer setup and dead code that slow down work on ave itself.
 - **Not checked:** Temporal's current resource needs and ARM support on the Pi,
   since the decision does not hinge on them.
 
+## 10.9 The server says what it can do (P2) [new]
+- **Problem:** machines differ. A Pi would not have object tracking or the AI
+  features, while a Mac or the PC with the 1070 Ti should. Today `/api/health`
+  reports only the server's type and whether the AI features are on.
+- **Done when:** a capabilities API advertises what is available on the server,
+  such as object tracking (4.27) and the AI features.
+- **To decide:** whether it extends `/api/health` or has its own route, and how a
+  server works out each one (installed tools, GPU or a setting).
+- **Evidence:** `src/server/index.js` `health()`.
+
 ---
 
 # Epic 11: Reliability, accessibility and performance
