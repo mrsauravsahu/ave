@@ -6,7 +6,11 @@ import os from 'node:os'
 import path from 'node:path'
 
 /** Cores and memory to spare: the tracker holds every frame of the stretch while it works. */
-const capable = () => os.availableParallelism() >= 8 && os.totalmem() >= 15 * 1024 ** 3
+const capable = () => {
+  // In a container `totalmem` is the host's; the limit is what gets the process killed.
+  const memory = Math.min(os.totalmem(), process.constrainedMemory() || Infinity)
+  return os.availableParallelism() >= 8 && memory >= 15 * 1024 ** 3
+}
 
 /** The longest stretch one job may track, seconds: longer where the machine can take it. */
 export const maxSeconds = () => Number(process.env.AVE_TRACK_MAX_SECONDS) || (capable() ? 300 : 30)
