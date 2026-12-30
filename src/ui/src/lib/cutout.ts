@@ -2,23 +2,19 @@
 
 import type { Outline, SourceCrop, TrackSeed, Track } from './api'
 
-/** How far the cutout reaches past the outline, as the server draws it (lib/cutout.js). */
-const MARGIN = 0.02
-
 /**
  * The outline at second `t` of the source: each seed's own, from its frame on
  * (the first one also before it), moved and scaled with the tracked box.
  */
 export function outlineAt(seeds: TrackSeed[], track: Track, t: number): Outline {
-  const index = Math.round((t - track.start) * track.fps)
+  // The frame on screen is the last one at or before `t`, not the nearest one.
+  const index = Math.floor((t - track.start) * track.fps + 0.05)
   const box = track.boxes[Math.min(Math.max(index, 0), track.boxes.length - 1)]
   const ordered = [...seeds].sort((a, b) => a.t - b.t)
   const seed = ordered.findLast((s) => s.t <= t + 0.5 / track.fps) ?? ordered[0]
   if (!box || !seed?.outline) return []
   const [x, y, w, h] = box
-  const grow = 1 + 2 * MARGIN
-  const carry = (v: number, from: number, size: number, to: number, toSize: number) =>
-    to + toSize / 2 + ((v - from) / size - 0.5) * grow * toSize
+  const carry = (v: number, from: number, size: number, to: number, toSize: number) => to + ((v - from) / size) * toSize
   return seed.outline.map((ring) =>
     ring.map(([px, py]) => [carry(px, seed.x, seed.w, x, w), carry(py, seed.y, seed.h, y, h)]),
   )

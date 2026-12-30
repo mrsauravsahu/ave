@@ -50,10 +50,20 @@ def probe(path):
     return width, height, num / den if num and den else MAX_FPS
 
 
+def frame_at(t, fps):
+    """The number of the frame on screen at second `t`."""
+    return max(int(t * fps + 0.01), 0)
+
+
+def seek_to(frame, fps):
+    """Where to seek so that ffmpeg's first frame is `frame`: half a frame before it."""
+    return max((frame - 0.5) / fps, 0)
+
+
 def read_frames(path, start, length, fps, width, height):
     """The stretch's frames as JPEGs: going backwards needs them again, and raw frames do not fit."""
     proc = subprocess.Popen(
-        ["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(length), "-i", path, "-map", "0:v:0",
+        ["ffmpeg", "-v", "error", "-ss", str(seek_to(frame_at(start, fps), fps)), "-t", str(length), "-i", path, "-map", "0:v:0",
          "-vf", f"fps={fps},scale={width}:{height}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
         stdout=subprocess.PIPE)
     frames = []
@@ -111,14 +121,16 @@ def main():
     scale = min(1, SIZE / max(source_width, source_height))
     width, height = round(source_width * scale / 2) * 2, round(source_height * scale / 2) * 2
     fps = round(min(source_fps, MAX_FPS), 3)
-    frames = read_frames(args.input, args.start, args.end - args.start, fps, width, height)
+    # From the frame on screen at --start, so that box i is what shows at start + i / fps.
+    start_at = frame_at(args.start, fps) / fps
+    frames = read_frames(args.input, start_at, args.end - start_at, fps, width, height)
     if not frames:
         fail("there are no frames between start and end")
 
     # One seed per frame, the latest given winning.
     seeds = {}
     for seed in json.loads(args.seeds):
-        index = min(max(round((seed["t"] - args.start) * fps), 0), len(frames) - 1)
+        index = min(max(frame_at(seed["t"], fps) - frame_at(args.start, fps), 0), len(frames) - 1)
         seeds[index] = pixel_box(seed, width, height)
     if not seeds:
         fail("draw a box to track")
@@ -139,7 +151,7 @@ def main():
         found.update(follow(frames, range(start, stop), seeds[start], on_frame))
 
     boxes = [fractions(found[i][0], width, height) + [found[i][1]] for i in range(len(frames))]
-    emit({"start": args.start, "fps": fps, "boxes": boxes})
+    emit({"start": round(start_at, 4), "fps": fps, "boxes": boxes})
 
 
 if __name__ == "__main__":

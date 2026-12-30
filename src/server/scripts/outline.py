@@ -27,7 +27,7 @@ import urllib.request
 import cv2
 import numpy as np
 
-from track import probe
+from track import frame_at, probe, seek_to
 
 MODEL_URL = ("https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/"
              "image_segmentation_efficientsam/image_segmentation_efficientsam_ti_2025april.onnx")
@@ -69,11 +69,11 @@ def model_path():
 
 
 def read_frame(path, time):
-    width, height, _ = probe(path)
+    width, height, fps = probe(path)
     scale = min(1, SIZE / max(width, height))
     width, height = round(width * scale / 2) * 2, round(height * scale / 2) * 2
     raw = subprocess.run(
-        ["ffmpeg", "-v", "error", "-ss", str(time), "-i", path, "-map", "0:v:0", "-frames:v", "1",
+        ["ffmpeg", "-v", "error", "-ss", str(seek_to(frame_at(time, fps), fps)), "-i", path, "-map", "0:v:0", "-frames:v", "1",
          "-vf", f"scale={width}:{height}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
         capture_output=True, check=True).stdout
     if len(raw) < width * height * 3:

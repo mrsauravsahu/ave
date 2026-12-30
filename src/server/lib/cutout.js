@@ -12,9 +12,6 @@ const run = promisify(execFile)
 
 /** The mask is drawn this many times smaller than the picture, which also softens its edge. */
 const MASK_SCALE = 4
-/** How far the cutout reaches past the outline, as a fraction of its box's sides. */
-export const MARGIN = 0.02
-
 const even = (n) => Math.max(2, Math.floor(n / 2) * 2)
 
 const fileOf = (projDir, id) => path.join(projDir, '.ave', 'tracks', `${id}.json`)
@@ -55,9 +52,9 @@ export function outlineAt(seeds, t, box) {
   const seed = ordered.findLast((s) => s.t <= t) ?? ordered[0]
   if (!seed?.outline) return []
   const [x, y, w, h] = box
-  const grow = 1 + 2 * MARGIN
-  // Where a point of the seed's box lands, pushed out from the middle by the margin.
-  const carry = (v, from, size, to, toSize) => to + toSize / 2 + ((v - from) / size - 0.5) * grow * toSize
+  // Where a point of the seed's box lands: not pushed outwards, so the edge of
+  // the object stays the edge of the cutout.
+  const carry = (v, from, size, to, toSize) => to + ((v - from) / size) * toSize
   return seed.outline.map((ring) =>
     ring.map(([px, py]) => [carry(px, seed.x, seed.w, x, w), carry(py, seed.y, seed.h, y, h)]),
   )
@@ -105,13 +102,25 @@ export async function probeVideo(input) {
 }
 
 /**
- * The ffmpeg arguments for a cutout; the mask's frames arrive on stdin. `blur`
- * and `outline` are px for a picture 1080 on its short side.
+ * How many of the source's px one effect px is. Effects are px of a frame 1080
+ * on its short side, so for a layer they are sized by how far its picture is
+ * scaled to cover its box: `on` is that box and the frame's short side.
  */
-export function cutoutArgs(input, out, video, { start, length, speed, rate, maskWidth, maskHeight, blur, outline }) {
+export function effectScale(video, on) {
+  if (!on) return Math.min(video.width, video.height) / 1080
+  return on.frame / 1080 / Math.max(on.box.width / video.width, on.box.height / video.height)
+}
+
+/** The ffmpeg arguments for a cutout; the mask's frames arrive on stdin. */
+export function cutoutArgs(
+  input,
+  out,
+  video,
+  { start, length, speed, rate, maskWidth, maskHeight, blur, outline, on },
+) {
   const width = even(video.width)
   const height = even(video.height)
-  const px = Math.min(width, height) / 1080
+  const px = effectScale(video, on)
   const size = `${width}:${height}`
   const soft = blur ? `,gblur=sigma=${Math.round(blur * px * 100) / 100}` : ''
   const graph = [`[0:v]setpts=(PTS-STARTPTS)/${speed},fps=${rate},scale=${size},format=yuv420p${soft}[pic]`]
@@ -176,7 +185,13 @@ export function cutoutArgs(input, out, video, { start, length, speed, rate, mask
  * Write `out`: the seconds `start`..`end` of `input`, at `speed` and `rate`
  * ("num/den"), see-through apart from what `cutout` followed.
  */
-export async function bakeCutout(input, out, cutout, { start, end, speed = 1, rate, blur, outline }, { signal } = {}) {
+export async function bakeCutout(
+  input,
+  out,
+  cutout,
+  { start, end, speed = 1, rate, blur, outline, on },
+  { signal } = {},
+) {
   const video = await probeVideo(input)
   const maskWidth = even(video.width / MASK_SCALE)
   const maskHeight = even(video.height / MASK_SCALE)
@@ -192,6 +207,7 @@ export async function bakeCutout(input, out, cutout, { start, end, speed = 1, ra
     maskHeight,
     blur,
     outline,
+    on,
   })
 
   await new Promise((resolve, reject) => {

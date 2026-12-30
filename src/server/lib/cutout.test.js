@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { bakeCutout, boxAt, drawMask, lostStretches, outlineAt, readCutout, saveCutout } from './cutout.js'
+import { bakeCutout, boxAt, drawMask, lostStretches, outlineAt, readCutout, saveCutout, effectScale } from './cutout.js'
 
 const W = 640
 const H = 360
@@ -22,12 +22,12 @@ test('the outline moves and grows with the tracked box, each seed from its own f
     { t: 1, x: 0.1, y: 0.1, w: 0.2, h: 0.2, outline: [square(0.1, 0.3)] },
   ]
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is ${b}`)
-  // Twice as big and elsewhere, with the margin on each side.
+  // Twice as big and elsewhere, edge to edge.
   const [[first]] = outlineAt(seeds, 1.5, [0.4, 0.2, 0.4, 0.4])
-  near(first[0], 0.392)
-  near(first[1], 0.192)
-  near(outlineAt(seeds, 0, [0.1, 0.1, 0.2, 0.2])[0][0][0], 0.096)
-  near(outlineAt(seeds, 2, [0.5, 0.5, 0.2, 0.2])[0][0][0], 0.496)
+  near(first[0], 0.4)
+  near(first[1], 0.2)
+  near(outlineAt(seeds, 0, [0.1, 0.1, 0.2, 0.2])[0][0][0], 0.1)
+  near(outlineAt(seeds, 2, [0.5, 0.5, 0.2, 0.2])[0][0][0], 0.5)
 })
 
 test('the mask follows the outline and keeps its holes', () => {
@@ -156,4 +156,12 @@ test('blur and outline apply to the object alone', async (t) => {
   const edge = patch(out, 0.3, Math.round(0.1 * W) - 6, H / 2)
   assert.ok(channel(edge, 0).some((r, i) => r > 180 && channel(edge, 1)[i] < 90 && channel(edge, 3)[i] > 180))
   assert.ok(alpha(patch(out, 0.3, ...RIGHT)) < 5)
+})
+
+test('effects are sized by how far the layer is scaled on the output', () => {
+  const video = { width: 1920, height: 1080 }
+  assert.equal(effectScale(video), 1)
+  // A landscape source covering a 2160x3840 frame is scaled up 3840/1080 times.
+  const scale = effectScale(video, { box: { width: 2160, height: 3840 }, frame: 2160 })
+  assert.equal(scale, 2 / (3840 / 1080))
 })

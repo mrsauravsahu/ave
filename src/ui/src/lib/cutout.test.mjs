@@ -21,7 +21,9 @@ const track = {
 
 test('the outline moves and grows with the box followed', () => {
   const [[first]] = outlineAt(seeds, track, 0.1)
-  assert.ok(Math.abs(first[0] - 0.492) < 1e-9 && Math.abs(first[1] - 0.492) < 1e-9, String(first))
+  assert.ok(Math.abs(first[0] - 0.5) < 1e-9 && Math.abs(first[1] - 0.5) < 1e-9, String(first))
+  // Late in a frame's time on screen it is still that frame's box.
+  assert.equal(outlineAt(seeds, track, 0.09)[0][0][0], 0.1)
   // Past either end, the nearest frame.
   assert.deepEqual(outlineAt(seeds, track, 9), outlineAt(seeds, track, 0.1))
   assert.deepEqual(outlineAt([], track, 0), [])

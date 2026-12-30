@@ -1181,7 +1181,7 @@ async function bakeSpeeds(state, sourcesMeta, projDir, publicDir, quality) {
  * blur and outline baked on the object. Everything after this sees a normal
  * source, one with transparency.
  */
-async function bakeCutouts(state, sourcesMeta, projDir, publicDir) {
+async function bakeCutouts(state, sourcesMeta, projDir, publicDir, aspect) {
   const rateClip = state.clips.find((c) => (c.track ?? 0) === 0) ?? state.clips[0]
   const { num, den, fps } = sourcesMeta[rateClip.source]
   const cacheDir = path.join(projDir, '.ave', 'cutout-video')
@@ -1196,8 +1196,14 @@ async function bakeCutouts(state, sourcesMeta, projDir, publicDir) {
       throw new Error(`The tracked object on a layer of ${clip.source} is gone: delete that layer and track it again.`)
     const speed = speedOf(clip)
     const effects = clipEffects(clip.filters)
+    // The layer's size on the output frame, which the effects are sized by.
+    const frame = outputFrameFor(aspect)
+    const box = layerBox(clip.layout ?? defaultClipLayout(clip.track ?? 1), outputBandFor(aspect))
+    const on = { box, frame: Math.min(frame.width, frame.height) }
     const hash = createHash('sha1')
-      .update(JSON.stringify([clip.cutout.id, clip.source, clip.inTime, clip.outTime, speed, num, den, effects]))
+      .update(
+        JSON.stringify([clip.cutout.id, clip.source, clip.inTime, clip.outTime, speed, num, den, effects, on, 'tight']),
+      )
       .digest('hex')
       .slice(0, 16)
     const key = `cutout_${hash}.mkv`
@@ -1211,7 +1217,7 @@ async function bakeCutouts(state, sourcesMeta, projDir, publicDir) {
       startBake(path.basename(projDir), { kind: 'cutout', source: clip.source, part })
       try {
         const span = { start: clip.inTime, end: clip.outTime, speed, rate: `${num}/${den}` }
-        await bakeCutout(input, part, cutout, { ...span, ...effects })
+        await bakeCutout(input, part, cutout, { ...span, ...effects, on })
         renameSync(part, out)
       } finally {
         rmSync(part, { force: true })
@@ -1874,15 +1880,14 @@ async function renderEdit(req, res) {
     meta.height = px.height
   }
 
-  await bakeCutouts(state, sourcesMeta, projDir, publicDir)
+  // The edit's own ratio (gear settings) wins; edits saved before that, and
+  // renders with no state, use the project's. A project that has never chosen one
+  // renders at 9:16 — readAspect never returns null, so this is always a real key.
+  const aspect = Object.hasOwn(ASPECTS, state.aspectRatio) ? state.aspectRatio : readAspect(readAve(name))
+  await bakeCutouts(state, sourcesMeta, projDir, publicDir, aspect)
   await bakeSpeeds(state, sourcesMeta, projDir, publicDir, quality)
 
-  // The band (in canvas pixels) that clips render into. A project that has never
-  // chosen a ratio renders at 9:16, the editor's first option and the canvas's
-  // own shape — readAspect never returns null, so `aspect` is always a real key.
-  // The edit's own ratio (gear settings) wins; edits saved before that, and
-  // renders with no state, use the project's.
-  const aspect = Object.hasOwn(ASPECTS, state.aspectRatio) ? state.aspectRatio : readAspect(readAve(name))
+  // The band (in canvas pixels) that clips render into.
   const frame = outputFrameFor(aspect)
   const band = outputBandFor(aspect)
   // Blur and outline are given in px at 1080 lines; this sizes them to the frame.
