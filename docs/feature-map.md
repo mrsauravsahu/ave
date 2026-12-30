@@ -78,6 +78,7 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 - Delete a layer from its panel (video, text or shape): the ones above come down, references to it go too; V1 is emptied instead
 - A hidden video layer is a thin row without pictures until it is shown again
 - A click on empty timeline (a gap, bare track, between rows, past either end) deselects; the ruler keeps the selection
+- Blur a moving area: box it on one frame, it is tracked over the clip's stretch (30 s cap) into a blurred copy the clip plays; fix it from any frame where the box slid off
 - Per-clip LUT, from packs the user clones into `.assets/luts/`; ave ships none
 - Per-clip colour grading, phone first: Filter (the LUT library as a swipeable strip, with a strength) and Adjust (exposure, contrast, highlights, shadows, saturation, warmth, tint); hold to compare with the original, apply to all clips; main-track clips preview it, the render applies it
 - Freely layered overlays, multi-track PiP

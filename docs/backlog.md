@@ -47,7 +47,7 @@ and is not done while its row says **differs** or **unchecked**.
 | Free crop on an overlay layer | differs | the crop preview only draws the main clip | 4.24 |
 | Grade and framing after undo/redo | differs | preview follows the wrong clip | 4.6 |
 | Image overlays | not built | | 4.18 |
-| Object tracking and its effects | not built | | 4.27 |
+| Object tracking and its effects | unchecked | blur only, baked into a copy the clip plays; not yet run in a browser or through a render | 4.27 |
 | Stabilisation | not built | | 4.31 |
 | Transitions | not built | | 4.28 |
 | Content container and zoom inside it | same | | 4.29 |
@@ -617,6 +617,15 @@ Cutting on the timeline: every element type (clip, layer, reference, text, subti
   locally, when the effect should follow a person's or object's outline. Track on
   the proxy and scale to the master.
 - **Shares work with:** 4.31 (stabilising follows the same motion).
+- **Built (first cut):** Blur area on a clip boxes an area, tracks it both ways
+  with OpenCV's CSRT, bakes a blurred copy of the source and the clip plays it
+  (`lib/tracked-blur.js`, `scripts/track.py`), capped by `AVE_TRACK_MAX_SECONDS`.
+- **Not yet:** the tracker follows size but not rotation, and can slide onto
+  something else without noticing (seen on a walking person passing a signpost);
+  VitTrack, a learned tracker with a confidence score, held one of those cases and
+  is worth a try. Time on the home server is not measured (a 30 s 4K clip took
+  27 s to track and 54 s to bake on a 4-core x86 machine, synthetic footage).
+  Other effects, and several areas at once (blur the copy again for now).
 - **To decide:** which effects come after blur (pixelate, fill, outline,
   highlight, grade only inside or outside the area), one track or several per
   clip, and whether the mask is a box or the object's outline.
