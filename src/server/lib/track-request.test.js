@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { copyName, maxSeconds, readRequest } from './track-request.js'
+import { copyName, maxSeconds, readRequest, readSelection } from './track-request.js'
 import { isTrackedCopy } from './tracked-blur.js'
 
 const box = { t: 1, x: 0.1, y: 0.1, w: 0.2, h: 0.2 }
@@ -44,4 +44,34 @@ test('names a copy of a copy after the footage', () => {
   assert.ok(isTrackedCopy(first))
   assert.match(second, /^ride\.tracked-[0-9a-f]{8}\.mp4$/)
   assert.notEqual(first, second)
+})
+
+test('a seed with an outline takes its box from the outline', (t) => {
+  const outline = [
+    [
+      [0.2, 0.3],
+      [0.6, 0.3],
+      [0.4, 0.7],
+    ],
+  ]
+  const { seeds, shape } = readRequest({ ...body, shape: 'outline', seeds: [{ t: 1, outline }] }, publicDir(t))
+  assert.equal(shape, 'outline')
+  assert.equal(seeds[0].x, 0.2)
+  assert.ok(Math.abs(seeds[0].w - 0.4) < 1e-9 && Math.abs(seeds[0].h - 0.4) < 1e-9)
+  assert.ok(readRequest({ ...body, seeds: [{ t: 1, outline: [[[2, 0]]] }] }, publicDir(t)).error)
+})
+
+test('reads one selection step, a tap or a circle but not both', (t) => {
+  const dir = publicDir(t)
+  const loop = Array.from({ length: 1000 }, (_, i) => [i / 1000, 0.5])
+  assert.deepEqual(readSelection({ source: 'ride.mp4', t: 1, point: [0.5, 0.5] }, dir), {
+    source: 'ride.mp4',
+    t: 1,
+    add: true,
+    outline: [],
+    point: [0.5, 0.5],
+  })
+  assert.ok(readSelection({ source: 'ride.mp4', t: 1, add: false, loop }, dir).loop.length <= 400)
+  for (const bad of [{}, { point: [2, 0] }, { point: [0, 0], loop }, { point: [0, 0], t: -1 }])
+    assert.ok(readSelection({ source: 'ride.mp4', t: 1, ...bad }, dir).error, JSON.stringify(bad).slice(0, 80))
 })

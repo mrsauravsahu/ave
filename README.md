@@ -144,7 +144,8 @@ Start at [docs/README.md](docs/README.md).
 
 FFmpeg, Python + Whisper, Node.js + npm, `melt` (MLT). Tracking an area also needs
 OpenCV's contrib trackers for the `python3` the server runs
-(`pip install opencv-contrib-python-headless`). The AI features
+(`pip install opencv-contrib-python-headless`). Tapping or circling something to
+track also uses a 48 MB selection model, which the server fetches the first time. The AI features
 also need a local model (Ollama on :11434, or MLX on `MLX_BASE_URL`) and MongoDB.
 
 ## License
