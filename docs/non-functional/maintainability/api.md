@@ -1,7 +1,3 @@
----
-notion: https://app.notion.com/p/3b68d9b5959f815f8b90ed3b3ffb60fa
----
-
 # API reference
 
 Server listens on `http://127.0.0.1:3000`. Override with `HOST` and `PORT`.

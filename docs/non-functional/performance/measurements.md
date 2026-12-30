@@ -1,7 +1,3 @@
----
-notion: https://app.notion.com/p/3b68d9b5959f8138a4a5c979ab168a3d
----
-
 # Measured facts
 
 Measured from `library/inbox/`, 2026-08-08. The architecture rests on these. Re-measure
