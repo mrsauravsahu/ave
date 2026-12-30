@@ -35,15 +35,18 @@
 			error = 'Enter a server address.';
 			return;
 		}
-		const server = addServer(url);
-		if (!server) {
+		const added = addServer(url);
+		if (!added) {
 			error = 'That address is not valid.';
 			return;
 		}
 		input = '';
 		adding = true;
-		await testServer(server.id);
+		// The tested one, not `added`: a new server's state lives on the proxy in
+		// the list, and the object addServer returned never changes.
+		const server = await testServer(added.id);
 		adding = false;
+		if (!server) return;
 		// Use it when it answers and nothing working is connected; a working
 		// connection is only ever changed by the radio.
 		const sameKind = server.type === 'on-device' ? activeDevice() : activeServer();
@@ -186,7 +189,7 @@
 				<RadioGroup.Item value="off" aria-label="Off" />
 				<span class="min-w-0 flex-1">
 					<span class="block text-sm">Off</span>
-					<span class="block text-xs text-muted-foreground">{slot === 'server' ? 'Not connected to any server. Only Settings is available.' : 'Not connected to an on-device server.'}</span>
+					<span class="block text-xs text-muted-foreground">{slot === 'server' ? 'Not connected to any server.' : 'Not connected to an on-device server.'}</span>
 				</span>
 			</label>
 		</li>
