@@ -175,7 +175,10 @@
   }
 
   function fullscreen() {
-    mini?.requestFullscreen?.().catch((e) => (error = e.message))
+    // iPhone Safari has no requestFullscreen; its video has its own call instead.
+    const video = mini as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null
+    if (video?.requestFullscreen) video.requestFullscreen().catch((e) => (error = e.message))
+    else video?.webkitEnterFullscreen?.()
   }
 </script>
 
