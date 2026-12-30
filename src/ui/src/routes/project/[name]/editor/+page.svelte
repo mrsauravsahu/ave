@@ -62,6 +62,7 @@
   import Pencil from '@lucide/svelte/icons/pencil'
   import Eye from '@lucide/svelte/icons/eye'
   import EyeOff from '@lucide/svelte/icons/eye-off'
+  import ScanSearch from '@lucide/svelte/icons/scan-search'
   import Link2 from '@lucide/svelte/icons/link-2'
   import Plus from '@lucide/svelte/icons/plus'
   import { expandReferences } from '$lib/reference-layers'
@@ -102,7 +103,8 @@
   import FullscreenButton from '$lib/FullscreenButton.svelte'
   import { aiEnabled } from '$lib/servers.svelte'
   import CropStage from '$lib/CropStage.svelte'
-  import TrackBlurModal from '$lib/TrackBlurModal.svelte'
+  import TrackObjectModal from '$lib/TrackObjectModal.svelte'
+  import { cutoutVideo, type CutoutView } from '$lib/cutout'
   import { fitBoxToAspect, cropBoxLayout } from '$lib/layer-box'
   import { boxOffsets, maxBox, nearestRatio, pixelAspect, type Box } from '$lib/crop-box'
   import { containLayout } from '$lib/contain-layout'
@@ -1975,6 +1977,21 @@
     ...upcomingOverlayClips.map((clip) => ({ clip, sourceTime: clip.inTime, upcoming: true })),
   ])
 
+  /** `cutoutVideo` on a layer that is a tracked object, nothing on any other. */
+  function maybeCutout(node: HTMLVideoElement, view: CutoutView | undefined) {
+    let action = view ? cutoutVideo(node, view) : null
+    return {
+      update(next: CutoutView | undefined) {
+        if (!next) {
+          action?.destroy()
+          action = null
+        } else if (action) action.update(next)
+        else action = cutoutVideo(node, next)
+      },
+      destroy: () => action?.destroy(),
+    }
+  }
+
   let overlayVideoMap = $state<Map<string, HTMLVideoElement>>(new Map())
   const isLiveLayer = (id: string) => overlayClips.some((o) => o.clip.id === id)
   function registerOverlayVideo(node: HTMLVideoElement, id: string) {
@@ -2012,7 +2029,8 @@
       if (!el || el.readyState < 1) continue
       const speed = speedOf(clip)
       if (el.playbackRate !== speed) el.playbackRate = speed
-      if (Math.abs(el.currentTime - sourceTime) > 0.15 * Math.max(1, speed)) {
+      // A cutout lies exactly over its footage, where a lag shows as a ghost.
+      if (Math.abs(el.currentTime - sourceTime) > (clip.cutout ? 0.05 : 0.15) * Math.max(1, speed)) {
         el.currentTime = sourceTime
       }
     }
@@ -5416,7 +5434,7 @@
   // --- Keyboard shortcuts ---
   function onKeyDown(e: KeyboardEvent) {
     // The blur dialog handles its own keys; space and arrows are not for the timeline behind it.
-    if (blurClipId) return
+    if (trackClipId) return
     if (e.key === 'Escape' && (syncPick || syncPlan)) {
       e.preventDefault()
       syncPick = null
@@ -6264,32 +6282,51 @@
     if (selectedClipId === clip.id) selectedClipId = before.id
   }
 
-  // --- Blur a moving area: the clip plays a blurred copy of its footage ---
-  let blurClipId = $state<string | null>(null)
-  const blurClip = $derived(clips.find((c) => c.id === blurClipId) ?? null)
-  /** The rail's blur button for the selected clip; it warns when the clip was trimmed out past the blur. */
-  const blurButton = $derived.by(() => {
-    const t = selectedClip?.tracked
-    if (!t) return { tone: '', label: 'Blur area', title: 'Blur something that moves' }
-    if (selectedClip.inTime < t.start - 0.05 || selectedClip.outTime > t.end + 0.05)
-      return { tone: 'text-destructive', label: 'Unblurred', title: 'This clip now runs past the blurred stretch' }
-    return { tone: 'text-info', label: 'Blur area', title: 'Change or remove the blur' }
-  })
+  // --- Track object: what was picked goes on a layer of its own, see-through apart from it ---
+  let trackClipId = $state<string | null>(null)
+  const trackClip = $derived(clips.find((c) => c.id === trackClipId) ?? null)
 
-  async function applyBlur(id: string, source: string, tracked: api.TrackedBlur | undefined) {
-    // The copy is a new source: the editor's lists and its transcript come first.
-    try {
-      status = await api.getStatus(name)
-      await runProxies(api.getProxies)
-      srtCache[source] = parseSrt((await api.getSrt(name, source)).content)
-    } catch {
-      /* no transcript, or the server went away: the clip still changes */
+  /** The tracked object of `base`, on a new top layer, exactly over it and at the same moment. */
+  function addCutoutLayer(base: api.EditorClip, cutout: string) {
+    const at = clipOffset(clips.indexOf(base))
+    const filters = base.filters?.filter((f) => f.type === 'crop' || f.type === 'lut' || f.type === 'color')
+    const layer: api.EditorClip = {
+      id: `clip-${Date.now()}-object`,
+      source: base.source,
+      inTime: base.inTime,
+      outTime: base.outTime,
+      speed: base.speed,
+      track: Math.max(0, ...videoTracks) + 1,
+      assembledInTime: at,
+      assembledOutTime: at + clipLen(base),
+      layout: base.layout ?? { ...FULL_LAYOUT },
+      rotate: base.rotate,
+      zoom: base.zoom,
+      ...(filters?.length ? { filters: filters.map((f) => ({ ...f })) } : {}),
+      // The clip under it is heard and captioned already.
+      muted: true,
+      hideSubtitles: true,
+      cutout: { id: cutout },
     }
-    clips = clips.map((c) => (c.id === id ? { ...c, source, tracked } : c))
-    // The preview changes file only on a seek.
-    await tick()
-    seekAssembled(assembledTime)
+    clips = [...clips, layer]
+    selectedClipId = layer.id
   }
+
+  // What each cutout layer shows, fetched once.
+  let cutouts = $state<Record<string, api.Cutout>>({})
+  const askedCutouts = new Set<string>()
+  $effect(() => {
+    for (const { cutout } of clips) {
+      if (!cutout || askedCutouts.has(cutout.id)) continue
+      askedCutouts.add(cutout.id)
+      api
+        .getCutout(name, cutout.id)
+        .then((found) => (cutouts = { ...cutouts, [cutout.id]: found }))
+        .catch(() => askedCutouts.delete(cutout.id))
+    }
+  })
+  // Without `object-view-box` (Safari) a layer's picture is not cropped in the preview.
+  const canViewBox = typeof CSS !== 'undefined' && CSS.supports('object-view-box', 'inset(0)')
 
   // --- Freeze: hold the frame at the needle for a few seconds ---
   const FREEZE_SECONDS = 3
@@ -7270,7 +7307,7 @@
               {@const owner = clips.find((c) => c.id === clip.referenceId) ?? clip}
               {@const selected = selectedClipId === owner.id && !upcoming}
               <div
-                class="absolute overflow-hidden bg-black z-30 group {selected
+                class="absolute overflow-hidden z-30 group {clip.cutout ? '' : 'bg-black'} {selected
                   ? 'ring-2 ring-info'
                   : 'hover:ring-1 hover:ring-info/50'}"
                 class:cursor-move={selected}
@@ -7287,6 +7324,13 @@
               >
                 <video
                   use:registerOverlayVideo={clip.id}
+                  use:maybeCutout={
+                    clip.cutout && {
+                      cutout: cutouts[clip.cutout.id] ?? null,
+                      region: canViewBox ? layerViewCrop(clip, true) : null,
+                      stretch: Boolean(clipCropOf(clip)?.stretch),
+                    }
+                  }
                   src={previewUrl(clip.source)}
                   class="w-full h-full {clipCropOf(clip)?.stretch ? 'object-fill' : 'object-cover'}"
                   style="{viewBoxStyle(layerViewCrop(clip, true))}{clipRotateOf(owner)
@@ -10243,18 +10287,19 @@
                 <SlidersHorizontal aria-hidden="true" />
                 <span class="max-w-[62px] truncate text-[0.65625rem] leading-none text-muted-foreground">Adjust</span>
               </button>
-              {#if !selectedClip.reference && !isStill(selectedClip)}
+              {#if !selectedClip.reference && !selectedClip.cutout && !isStill(selectedClip)}
                 <button
-                  class="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-foreground hover:bg-muted/50 active:bg-muted disabled:opacity-30 [&>svg]:size-[21px] {blurButton.tone}"
+                  class="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-foreground hover:bg-muted/50 active:bg-muted disabled:opacity-30 [&>svg]:size-[21px]"
                   onclick={() => {
                     if (playingAssembled) togglePlayAssembled()
-                    blurClipId = selectedClip!.id
+                    clipFilterMenu = null
+                    trackClipId = selectedClip!.id
                   }}
-                  title={blurButton.title}
+                  title="Put something that moves on a layer of its own"
                 >
-                  <EyeOff aria-hidden="true" />
+                  <ScanSearch aria-hidden="true" />
                   <span class="max-w-[62px] truncate text-[0.65625rem] leading-none text-muted-foreground">
-                    {blurButton.label}
+                    Track object
                   </span>
                 </button>
               {/if}
@@ -11209,13 +11254,13 @@
     </Dialog.Root>
   {/if}
 
-  {#if blurClip}
-    <TrackBlurModal
+  {#if trackClip}
+    <TrackObjectModal
       project={name}
-      clip={blurClip}
+      clip={trackClip}
       srcOf={previewUrl}
-      onclose={() => (blurClipId = null)}
-      onapply={(source, tracked) => applyBlur(blurClip!.id, source, tracked)}
+      onclose={() => (trackClipId = null)}
+      ondone={(cutout) => addCutoutLayer(trackClip!, cutout)}
     />
   {/if}
 

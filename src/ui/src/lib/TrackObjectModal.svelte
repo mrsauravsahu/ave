@@ -10,16 +10,16 @@
   import CirclePlus from '@lucide/svelte/icons/circle-plus'
   import CircleMinus from '@lucide/svelte/icons/circle-minus'
   /**
-   * Blur something that moves through a clip. The user taps or circles it on one
-   * frame, sees it lit and outlined, and adds to or takes from the selection
-   * until it is right. The server then tracks it, filling a bar, and writes a
-   * blurred copy of the video, which plays here with the outline on it: Done
-   * gives it to the clip, Cancel does not. Where the outline slid off, selecting
-   * again from that moment fixes it.
+   * Pick something that moves through a clip and track it. The user taps or
+   * circles it on one frame, sees it lit and outlined, and adds to or takes from
+   * the selection until it is right. The server then tracks it, filling a bar,
+   * and the footage plays here with the outline on it: Done puts the object on a
+   * layer of its own, Cancel does not. Nothing is applied to the picture here.
+   * Where the outline slid off, selecting again from that moment fixes it.
    */
   import * as api from '$lib/api'
   import TrackSelection from '$lib/TrackSelection.svelte'
-  import { outlineAt } from '$lib/track-outline'
+  import { outlineAt } from '$lib/cutout'
 
   interface Props {
     project: string
@@ -27,38 +27,32 @@
     /** What to play for a file of the project: its proxy when there is one. */
     srcOf: (file: string) => string
     onclose: () => void
-    /** The clip should play `source` with `tracked` (undefined: the footage again). */
-    onapply: (source: string, tracked: api.TrackedBlur | undefined) => void
+    /** Put the tracked object, saved as `cutout`, on its own layer. */
+    ondone: (cutout: string) => void
   }
 
-  let { project, clip, srcOf, onclose, onapply }: Props = $props()
+  let { project, clip, srcOf, onclose, ondone }: Props = $props()
 
   // The modal works on the clip as it was when opened.
   // svelte-ignore state_referenced_locally
-  const footage = clip.tracked?.source ?? clip.source
+  const footage = clip.source
   // svelte-ignore state_referenced_locally
   const start = clip.inTime
   // svelte-ignore state_referenced_locally
   const end = clip.outTime
-  // svelte-ignore state_referenced_locally
-  const saved = clip.tracked?.seeds.filter((s) => s.t >= start && s.t <= end) ?? []
-
   const FRAMES = 10
   const step = (end - start) / FRAMES
   // svelte-ignore state_referenced_locally
   const strip = api.publicFileFilmChunkUrl(project, footage, start + step / 2, step, FRAMES)
 
-  let seeds = $state<api.TrackSeed[]>(saved)
-  // The blurred copy being checked; '' while selecting on the footage.
-  // svelte-ignore state_referenced_locally
-  let copy = $state(clip.tracked && saved.length ? clip.source : '')
+  let seeds = $state<api.TrackSeed[]>([])
+  // The saved cutout being checked; '' while selecting.
+  let cutout = $state('')
   // Each tap or circle makes a new selection, on the frame it was made on.
   let history = $state<{ t: number; outline: api.Outline }[]>([])
   let at = $state(-1)
   let add = $state(true)
   let selecting = $state<AbortController | null>(null)
-  // svelte-ignore state_referenced_locally
-  let blur = $state(clip.tracked?.blur ?? 30)
   let videoEl = $state<HTMLVideoElement | null>(null)
   let ratio = $state(16 / 9)
   let time = $state(start)
@@ -67,25 +61,23 @@
   // The run whose progress the bar shows; aborting it cancels the tracking.
   let tracking = $state<AbortController | null>(null)
   const working = $derived(tracking !== null)
-  // What the copy on screen followed, to draw over it.
+  // What the result on screen followed, to draw over it.
   let followed = $state<api.Track | null>(null)
-  // The copy plays by itself until the user pauses it.
+  // The result plays by itself until the user pauses it.
   let autoplay = true
   let error = $state('')
   let lost = $state<[number, number][]>([])
-  // The copy's own proxy is made after the copy; until then its file plays.
-  let copyProxy = $state('')
   let closed = false
   const span = Math.max(end - start, 0.001)
   const share = (t: number) => Math.min(Math.max((t - start) / span, 0), 1) * 100
 
-  const src = $derived(copy ? copyProxy || api.publicFileUrl(project, copy) : srcOf(footage))
+  const src = $derived(srcOf(footage))
   const current = $derived(at >= 0 ? history[at] : null)
   // A selection is only of its own frame.
   const here = $derived(current !== null && Math.abs(current.t - time) < 0.03)
   const selected = $derived(here && current && current.outline.length ? current.outline : [])
   const elsewhere = $derived(current !== null && current.outline.length > 0 && !here)
-  const overlay = $derived(copy && followed ? outlineAt(seeds, followed, time) : [])
+  const overlay = $derived(cutout && followed ? outlineAt(seeds, followed, time) : [])
   const clock = (t: number) => {
     const s = Math.max(0, t - start)
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`
@@ -96,7 +88,7 @@
     if (!videoEl) return
     if (videoEl.videoWidth && videoEl.videoHeight) ratio = videoEl.videoWidth / videoEl.videoHeight
     videoEl.currentTime = time
-    if (copy && autoplay) videoEl.play().catch(() => {})
+    if (cutout && autoplay) videoEl.play().catch(() => {})
   }
 
   function seek(t: number) {
@@ -132,9 +124,9 @@
     let frame = requestAnimationFrame(function tick() {
       frame = requestAnimationFrame(tick)
       if (!videoEl || videoEl.paused) return
-      // The copy is checked on a loop; the footage stops at the clip's end.
+      // The result is checked on a loop; while selecting, playing stops at the clip's end.
       if (videoEl.currentTime >= end) {
-        if (copy) videoEl.currentTime = start
+        if (cutout) videoEl.currentTime = start
         else videoEl.pause()
       }
       time = Math.min(videoEl.currentTime, end)
@@ -142,20 +134,11 @@
     return () => cancelAnimationFrame(frame)
   })
 
-  /** A copy that runs to the end of the file starts over from the clip's start. */
+  /** A result that runs to the end of the file starts over from the clip's start. */
   function onEnded() {
-    if (!videoEl || !copy || !autoplay) return
+    if (!videoEl || !cutout || !autoplay) return
     videoEl.currentTime = start
     videoEl.play().catch(() => {})
-  }
-
-  async function followCopyProxy(file: string) {
-    while (!closed && copy === file) {
-      const proxy = (await api.getProxies(project).catch(() => [])).find((p) => p.file === file)
-      if (proxy?.state === 'ready') return void (copyProxy = api.proxyFileUrl(project, file))
-      if (proxy?.state !== 'queued' && proxy?.state !== 'running') return
-      await sleep(1500)
-    }
   }
 
   function push(t: number, outline: api.Outline) {
@@ -211,7 +194,7 @@
     error = ''
     job = null
     try {
-      const request = { source: footage, start, end, seeds: next, blur, shape: 'outline' as const }
+      const request = { source: footage, start, end, seeds: next }
       let state = await api.startTrack(project, request)
       job = state
       while (state.state === 'queued' || state.state === 'running') {
@@ -220,15 +203,18 @@
         job = state = await api.getTrack(project, state.id)
       }
       if (run.signal.aborted) return
-      if (state.state === 'failed' || !state.file) throw new Error(state.error || 'Tracking failed')
+      if (state.state === 'failed' || !state.cutout) throw new Error(state.error || 'Tracking failed')
       seeds = next
       lost = state.lost ?? []
       followed = state.track ?? null
-      copyProxy = ''
       autoplay = true
       time = start
-      copy = state.file
-      followCopyProxy(state.file)
+      cutout = state.cutout
+      // The source does not change, so nothing else starts it.
+      if (videoEl) {
+        videoEl.currentTime = start
+        videoEl.play().catch(() => {})
+      }
     } catch (e) {
       if (!run.signal.aborted) error = e instanceof Error ? e.message : String(e)
     } finally {
@@ -251,7 +237,7 @@
     at = -1
     add = true
     followed = null
-    copy = ''
+    cutout = ''
   }
 
   function close() {
@@ -261,13 +247,8 @@
     onclose()
   }
 
-  function use() {
-    onapply(copy, { source: footage, start, end, seeds: $state.snapshot(seeds), blur, shape: 'outline' })
-    close()
-  }
-
-  function remove() {
-    onapply(footage, undefined)
+  function done() {
+    ondone(cutout)
     close()
   }
 </script>
@@ -284,21 +265,16 @@
   >
     <div class="grid grid-cols-[1fr_auto_1fr] items-center">
       <Button variant="ghost" class="justify-self-start px-2 text-base" onclick={cancel}>Cancel</Button>
-      <Dialog.Title class="text-base font-semibold">Blur area</Dialog.Title>
-      {#if clip.tracked}
-        <Button variant="ghost" size="sm" class="justify-self-end" onclick={remove} disabled={working}>
-          Remove blur
-        </Button>
-      {/if}
+      <Dialog.Title class="text-base font-semibold">Track object</Dialog.Title>
     </div>
     <p class="text-xs text-white/60">
-      {#if copy}
+      {#if cutout}
         Watch the whole clip. The outline can slide onto something else without saying so; where it does, pause and fix
-        it from there.
+        it from there. Done puts the object on its own layer.
       {:else if selected.length}
         What is lit and outlined in red is what gets tracked. Use + and − until it is right.
       {:else}
-        Tap what you want to blur, or draw a circle around it.
+        Tap what you want to track, or draw a circle around it.
       {/if}
     </p>
 
@@ -318,7 +294,7 @@
           onplay={() => (playing = true)}
           onpause={() => (playing = false)}
         ></video>
-        {#if !copy}
+        {#if !cutout}
           <TrackSelection
             outline={selected}
             locked={working || selecting !== null}
@@ -342,7 +318,7 @@
               {job?.state === 'running' ? `Tracking ${Math.round((job.progress ?? 0) * 100)}%` : 'Waiting'}
             {/if}
           </p>
-        {:else if elsewhere && !copy && !playing}
+        {:else if elsewhere && !cutout && !playing}
           <Button
             size="sm"
             variant="secondary"
@@ -356,7 +332,7 @@
     </div>
 
     {#if error}<p class="text-sm text-destructive">{error}</p>{/if}
-    {#if copy && lost.length}
+    {#if cutout && lost.length}
       <p class="text-xs text-destructive">
         Lost it at
         {#each lost.slice(0, 4) as [from, to] (from)}
@@ -380,7 +356,7 @@
         {clock(time)}<br /><span class="text-white/60">{clock(end)}</span>
       </p>
       <div class="flex justify-self-end">
-        {#if !copy}
+        {#if !cutout}
           <Button
             variant="ghost"
             size="icon"
@@ -405,7 +381,7 @@
 
     <!-- The scrubber, which fills as the tracking goes and stays filled where it was followed. -->
     <div class="relative h-4 shrink-0">
-      {#if working || copy}
+      {#if working || cutout}
         <div
           class="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-white/15"
           role="progressbar"
@@ -418,7 +394,7 @@
             class="h-full bg-green-500 transition-[width] duration-700 ease-linear"
             style="width:{working ? (job?.progress ?? 0) * 100 : 100}%"
           ></div>
-          {#if copy}
+          {#if cutout}
             {#each lost as [from, to] (from)}
               <div
                 class="absolute inset-y-0 bg-red-500"
@@ -429,7 +405,7 @@
         </div>
       {/if}
       <Range
-        class="absolute inset-0 {working || copy ? 'opacity-0' : ''}"
+        class="absolute inset-0 {working || cutout ? 'opacity-0' : ''}"
         min={start}
         max={end}
         step="0.04"
@@ -452,19 +428,7 @@
       ></span>
     </div>
 
-    {#if !copy}
-      <label class="flex items-center gap-3 text-xs">
-        Blur strength
-        <Range
-          class="flex-1"
-          min="5"
-          max="80"
-          step="1"
-          value={blur}
-          oninput={(e) => (blur = Number(e.currentTarget.value))}
-          disabled={working}
-        />
-      </label>
+    {#if !cutout}
       <div class="flex items-center gap-3">
         {#each
           [
@@ -494,7 +458,7 @@
     {:else}
       <div class="flex justify-between gap-3">
         <Button variant="ghost" class="h-14 rounded-full px-6 text-base" onclick={fix}>Fix from here</Button>
-        <button class="h-14 rounded-full bg-white px-9 text-base font-medium text-black" onclick={use}>Done</button>
+        <button class="h-14 rounded-full bg-white px-9 text-base font-medium text-black" onclick={done}>Done</button>
       </div>
     {/if}
   </Dialog.Content>

@@ -795,8 +795,8 @@ export interface EditorClip {
   zoom?: ClipZoom
   /** Per-clip filters, in the order they apply. Omitted = none. */
   filters?: ClipFilter[]
-  /** Set while `source` is a copy with a moving area blurred. Omitted = plain footage. */
-  tracked?: TrackedBlur
+  /** A layer that shows one tracked object alone, see-through everywhere else. */
+  cutout?: { id: string }
 }
 
 /** Rings of [x, y] in fractions of the picture; a ring inside another is a hole. */
@@ -809,7 +809,7 @@ export interface TrackSeed {
   y: number
   w: number
   h: number
-  outline?: Outline
+  outline: Outline
 }
 
 /** One tap or circled area on a frame, added to `outline` or taken away from it. */
@@ -823,12 +823,14 @@ export interface TrackRequest {
   start: number
   end: number
   seeds: TrackSeed[]
-  blur: number
-  shape: 'rect' | 'ellipse' | 'outline'
 }
 
-/** What made a clip's blurred copy: `source` is the footage it was made from. */
-export type TrackedBlur = TrackRequest
+/** What the tracker followed through a stretch of `source`: what a cutout layer shows. */
+export interface Cutout {
+  source: string
+  seeds: TrackSeed[]
+  track: Track
+}
 
 /** What the tracker followed: one [x, y, w, h, found] box per frame, `fps` a second from `start`. */
 export interface Track {
@@ -841,8 +843,8 @@ export interface TrackJob {
   id: string
   state: 'queued' | 'running' | 'done' | 'failed'
   progress: number
-  /** The blurred copy, once done. */
-  file?: string
+  /** The saved cutout's id, once done. */
+  cutout?: string
   /** Stretches the tracker knows it lost, in source seconds. */
   lost?: [number, number][]
   /** The boxes followed, once done. */
@@ -2393,6 +2395,10 @@ export async function selectArea(project: string, step: SelectStep, signal?: Abo
     signal,
   })
   return outline
+}
+
+export async function getCutout(project: string, id: string): Promise<Cutout> {
+  return json(`${tracksUrl(project, 'cutouts')}/${encodeURIComponent(id)}`)
 }
 
 export async function startTrack(project: string, request: TrackRequest): Promise<TrackJob> {
