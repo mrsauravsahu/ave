@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mlt version="7.26" profile="../05-srt-subtitles/vertical-4k.profile">
+  <producer id="producer0" mlt_service="avcodec:video">
+    <property name="resource">../inputs/video.mp4</property>
+  </producer>
+
+  <playlist id="playlist0">
+    <entry producer="producer0" in="0" out="119"/>
+  </playlist>
+
+  <tractor id="tractor0" in="0" out="119">
+    <multitrack id="multitrack0">
+      <track producer="playlist0"/>
+    </multitrack>
+
+    <!-- Center 1080p video vertically on 3840-tall canvas -->
+    <!-- top = (3840 - 1080) / 2 = 1380 -->
+    <filter mlt_service="affine">
+      <property name="transition.geometry">0 1380 2160 1080</property>
+      <property name="background">colour:black</property>
+    </filter>
+
+    <!-- Subtitles below the video in the black area -->
+    <!-- Video bottom = 1380 + 1080 = 2460 -->
+    <!-- Y = 2460 + 16 (gap) + 96 (font height) = 2572 -->
+    <filter mlt_service="subtitle">
+      <property name="resource">../inputs/subtitles.srt</property>
+      <property name="geometry">0/2572:2160x1252:100</property>
+      <property name="family">Bowlby One</property>
+      <property name="size">96</property>
+      <property name="fgcolour">0xffffffff</property>
+      <property name="bgcolour">0x00000000</property>
+      <property name="olcolour">0x000000ff</property>
+      <property name="outline">2</property>
+      <property name="halign">centre</property>
+      <property name="valign">top</property>
+    </filter>
+  </tractor>
+
+  <consumer mlt_service="avformat" target="output.mp4">
+    <property name="vcodec">libx264</property>
+    <property name="crf">23</property>
+  </consumer>
+</mlt>

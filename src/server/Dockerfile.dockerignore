@@ -1,0 +1,12 @@
+# Allowlist: media, .envrc, .ave.json and local LUTs/fonts must never reach an image.
+*
+!.assets/templates
+!src/server
+!src/genai-editor
+!src/project-tasks
+
+**/node_modules
+**/__pycache__
+**/.DS_Store
+**/.env*
+**/*.test.js

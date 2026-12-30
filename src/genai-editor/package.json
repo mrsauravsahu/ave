@@ -1,0 +1,14 @@
+{
+  "name": "ave-genai-editor",
+  "private": true,
+  "license": "WTFPL",
+  "type": "module",
+  "description": "Local GenAI agent that edits AVE projects via the OpenAI SDK. Talks to local MLX/Ollama or OpenAI, persists chats in MongoDB, and uses tools to read projects, clips, and the library.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "mongodb": "^6.10.0",
+    "openai": "^4.68.0"
+  }
+}

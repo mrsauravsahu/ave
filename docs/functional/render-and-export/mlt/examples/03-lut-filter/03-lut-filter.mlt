@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mlt version="7.26" profile="dv_pal">
+  <producer id="0" mlt_service="avcodec:video">
+    <property name="resource">../inputs/video.mp4</property>
+    <property name="filters">../luts/look.cube</property>
+  </producer>
+  <entry producer="0" in="0" out="119"/>
+</mlt>

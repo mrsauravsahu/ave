@@ -1,0 +1,43 @@
+# Anchored to the repo root: these are the media/working dirs, not any directory
+# that happens to share the name (e.g. ave/ui/src/routes/projects).
+/library
+/projects
+/projects.bak
+/.uploads
+
+.DS_Store
+
+# Docs are markdown; PDF and HTML are exports of it.
+docs/**/*.pdf
+docs/**/*.html
+
+.ave.json
+
+# Fonts dropped in .assets/fonts/ are local to this machine, not shared: keep the
+# binaries out of git.
+/.assets/fonts/*
+!/.assets/fonts/README.md
+
+# Playwright test artifacts and cached test fixtures.
+/.tests/.cache
+/.tests/results
+__pycache__/
+
+# LUT library: its own git repo (mrsauravsahu/withsahu-editing), Film-Luts as its submodule.
+/.assets/luts/
+
+# The old SQLite chat store; chats are in MongoDB now (src/server/lib/chats-db.js).
+chats.sqlite
+chats.sqlite-*
+
+.obsidian/
+
+# Claude files
+/.claude
+
+node_modules
+
+node_modules/
+
+# Local environment; example.envrc is the shared template.
+/.envrc

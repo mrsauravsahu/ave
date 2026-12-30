@@ -1,0 +1,25 @@
+{
+  "name": "automated-video-editing",
+  "version": "0.0.1",
+  "private": true,
+  "license": "WTFPL",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server/index.js",
+    "dev": "node --watch src/server/index.js",
+    "dev:ui": "npm --prefix src/ui run dev -- --host",
+    "build:ui": "npm --prefix src/ui ci && npm --prefix src/ui run build",
+    "publish": "npm --prefix src/ui run build && npx gh-pages -d src/ui/build -r git@github.com:mrsauravsahu/ave.git -b gh-pages -t -f",
+    "docs": "npx --yes @markmap/cli@1.2.2 docs/feature-map.md -o docs/feature-map.html",
+    "test": "playwright test -c .tests",
+    "test:ui": "playwright test -c .tests --ui",
+    "test:debug": "playwright test -c .tests --debug",
+    "lint": "oxlint && oxfmt --check",
+    "format": "oxfmt"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0"
+  }
+}

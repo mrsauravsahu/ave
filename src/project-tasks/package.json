@@ -1,0 +1,11 @@
+{
+  "name": "ave-project-tasks",
+  "private": true,
+  "license": "WTFPL",
+  "version": "0.0.1",
+  "type": "module",
+  "description": "The setup tasks ave runs on a project: create it from a template, transcribe its sources. No dependencies.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

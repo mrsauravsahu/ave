@@ -1,0 +1,38 @@
+name: Publish UI
+
+# A merged pull request reaches main as a push. Only changes to the UI publish.
+on:
+  push:
+    branches: [main]
+    paths: ["src/ui/**"]
+
+permissions:
+  contents: write
+
+# Each publish replaces gh-pages, so only the newest one matters.
+concurrency:
+  group: publish-ui
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    # `npm run publish` names this repository, so a fork has nowhere to push.
+    if: github.repository == 'mrsauravsahu/ave'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - run: npm --prefix src/ui ci
+      # `npm run publish` calls `npx gh-pages`; pin what gets the write token.
+      - run: npm install --global gh-pages@6.3.0
+      - name: Build and push to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The script pushes over SSH; send that over HTTPS with the job's token.
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf git@github.com:
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          npm run publish
