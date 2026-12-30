@@ -54,10 +54,22 @@ export function originOf(): string {
 	return window.location.origin;
 }
 
+const onHttps = () => typeof window !== 'undefined' && window.location.protocol === 'https:';
+
 export function normalizeUrl(input: string): string {
 	const t = input.trim().replace(/\/$/, '');
 	if (!t) return '';
-	return /^https?:\/\//i.test(t) ? t : `http://${t}`;
+	if (/^https?:\/\//i.test(t)) return t;
+	// A named host typed on an HTTPS page can only work over HTTPS. An IP or a
+	// .local name rarely has a certificate, so those stay as typed.
+	const host = t.split(/[/:]/)[0];
+	const named = /\.[a-z]{2,}$/i.test(host) && !/\.local$/i.test(host);
+	return `${onHttps() && named ? 'https' : 'http'}://${t}`;
+}
+
+/** Whether the browser will refuse this address as mixed content. This device itself is let through. */
+export function blockedAsInsecure(url: string): boolean {
+	return onHttps() && /^http:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(url);
 }
 
 // crypto.randomUUID needs a secure context. On a plain-HTTP LAN origin it is
@@ -196,12 +208,17 @@ function healthUrl(server: AveServer): string {
 	return server.sameOrigin ? '/api/health' : `${server.url}/api/health`;
 }
 
+const HEALTH_TIMEOUT_MS = 8000;
+
 /** Probe one server and record the result on it. */
 export async function testServer(id: string): Promise<AveServer | null> {
 	const server = servers.find((s) => s.id === id);
 	if (!server) return null;
+	// An address nothing answers on can hang for minutes; do not leave the app waiting.
+	const abort = new AbortController();
+	const timer = setTimeout(() => abort.abort(), HEALTH_TIMEOUT_MS);
 	try {
-		const r = await fetch(healthUrl(server), { cache: 'no-store' });
+		const r = await fetch(healthUrl(server), { cache: 'no-store', signal: abort.signal });
 		if (!r.ok) throw new Error(`HTTP ${r.status}`);
 		const data = await r.json();
 		const was = slotOf(server);
@@ -221,6 +238,8 @@ export async function testServer(id: string): Promise<AveServer | null> {
 		server.status = 'fail';
 		server.app = null;
 		server.version = null;
+	} finally {
+		clearTimeout(timer);
 	}
 	persist();
 	return server;

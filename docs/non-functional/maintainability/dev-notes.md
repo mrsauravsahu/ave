@@ -41,7 +41,9 @@ Conventions and traps, learned the hard way.
   `GET /api/health` and marked Connected/Unreachable. The list lives in
   `localStorage` (`ave.servers`; the connected one's id in `ave.connectedServer` and
   address in `ave.serverUrl`, read by `src/ui/src/lib/api.ts` `apiUrl()`). One is
-  connected at a time, by radio; Off leaves only Settings.
+  connected at a time, by radio. With none answering (Off, or the health check
+  fails or takes 8 s), every screen but Settings offers to connect one
+  (`src/ui/src/lib/ConnectServer.svelte`).
   The server answers every route with `Access-Control-Allow-Origin: *`
   (`cors()` in `src/server/index.js`), which is what makes the Pages origin work --
   keep that header if you put a proxy in front.

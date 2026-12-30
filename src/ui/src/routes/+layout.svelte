@@ -8,12 +8,13 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import '../app.css';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
 	import { activeServer, aiEnabled, initServers } from '$lib/servers.svelte';
 	import { header } from '$lib/header.svelte';
 	import AccountSwitcher from '$lib/AccountSwitcher.svelte';
 	import FullscreenButton from '$lib/FullscreenButton.svelte';
 	import AccountDescriptionAsk from '$lib/AccountDescriptionAsk.svelte';
+	import ConnectServer from '$lib/ConnectServer.svelte';
+	import { Spinner } from '$lib/components/ui/spinner';
 	import { loadAccounts } from '$lib/accounts.svelte';
 	let { children } = $props();
 
@@ -35,17 +36,18 @@
 	]);
 
 	const isSettings = $derived(page.url.pathname === '/settings');
-	const isEditor = $derived(page.url.pathname.endsWith('/editor'));
 
-	// With no server connected there is nothing to show on any other screen, so the app
-	// reduces to Settings alone: the tabs disappear and any other route bounces
-	// back here.
-	const hasServer = $derived(!!activeServer());
+	// With no server answering there is nothing to show on any screen but
+	// Settings: the tabs disappear and every other route offers to connect one.
+	// A server that has answered before is trusted while it is asked again, so a
+	// returning user does not wait on every load.
+	const server = $derived(activeServer());
+	const unreachable = $derived(!server || server.status === 'fail');
+	const connecting = $derived(!!server && server.status === null && !server.app);
+	const hasServer = $derived(!unreachable && !connecting);
 	const isTop = $derived(hasServer && TABS.some((t) => t.href === page.url.pathname));
-
-	$effect(() => {
-		if (!hasServer && !isSettings) goto('/settings', { replaceState: true });
-	});
+	// The editor fills the screen with its own bar; without a server it is not there.
+	const isEditor = $derived(hasServer && page.url.pathname.endsWith('/editor'));
 
 	const backHref = $derived(
 		isEditor ? `/project/${page.params.name}`
@@ -70,17 +72,10 @@
 		{#if hasServer && !isTop && !isSettings}
 			<Button variant="ghost" size="icon" href={backHref} aria-label="Back"><ArrowLeft size={18} /></Button>
 		{/if}
-		{#if hasServer}
-			<a href="/" class="flex flex-col leading-none" aria-label="ave — home">
-				<span class="text-[1.4375rem] font-extrabold leading-none tracking-tight">a<b class="text-primary">v</b>e</span>
-				<span class="text-[0.6875rem] text-muted-foreground max-md:hidden">automated video editing</span>
-			</a>
-		{:else}
-			<span class="flex flex-col leading-none" aria-label="ave">
-				<span class="text-[1.4375rem] font-extrabold leading-none tracking-tight">a<b class="text-primary">v</b>e</span>
-				<span class="text-[0.6875rem] text-muted-foreground max-md:hidden">automated video editing</span>
-			</span>
-		{/if}
+		<a href="/" class="flex flex-col leading-none" aria-label="ave — home">
+			<span class="text-[1.4375rem] font-extrabold leading-none tracking-tight">a<b class="text-primary">v</b>e</span>
+			<span class="text-[0.6875rem] text-muted-foreground max-md:hidden">automated video editing</span>
+		</a>
 		<!-- Pushes the tabs and the settings gear to the right on every page. -->
 		<span class="flex-1"></span>
 		{#if hasServer && header.action}
@@ -100,7 +95,7 @@
 			<AccountSwitcher />
 		{/if}
 		{#if !isEditor}<FullscreenButton />{/if}
-		{#if hasServer && !isEditor}
+		{#if !isEditor}
 		<Button variant={isSettings ? 'secondary' : 'ghost'} size="icon" href="/settings" aria-label="Settings" title="Settings">
 			<Settings class="h-5 w-5" aria-hidden="true" />
 		</Button>
@@ -118,8 +113,18 @@
 		<div class="relative flex min-h-0 flex-1 flex-col">
 			<div class="min-h-0 flex-1 overflow-y-auto">
 				<main class="mx-auto w-full max-w-[75rem] px-4 py-4 sm:px-6 lg:px-8 2xl:max-w-[96rem]">
-					{#if hasServer && !isSettings && aiEnabled()}<AccountDescriptionAsk />{/if}
-					{@render children()}
+					{#if isSettings}
+						{@render children()}
+					{:else if connecting}
+						<p class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground" role="status">
+							<Spinner class="size-4" /> Looking for your ave server…
+						</p>
+					{:else if unreachable}
+						<ConnectServer />
+					{:else}
+						{#if aiEnabled()}<AccountDescriptionAsk />{/if}
+						{@render children()}
+					{/if}
 				</main>
 			</div>
 		</div>
