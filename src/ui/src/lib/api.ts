@@ -674,6 +674,10 @@ export type ClipFilter =
     }
   /** The colour sliders, each -100..100; only the moved ones are stored. See $lib/grade. */
   | ({ id?: string; type: 'color' } & ColorAdjust)
+  /** Blurs the layer's picture. Px at 1080 lines. */
+  | { id?: string; type: 'blur'; strength: number }
+  /** A line around the edges of the layer's picture. `color` is rrggbb. */
+  | { id?: string; type: 'outline'; width: number; color: string }
   | {
       id?: string
       type: 'crop'
