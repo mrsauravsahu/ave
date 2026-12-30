@@ -5,16 +5,16 @@
 // centre-cropped to the band's ratio before it is scaled into it, so footage shot
 // at a different ratio fills the band instead of being stretched into it.
 
-export const FRAME_W = 2160;
-export const FRAME_H = 3840;
+export const FRAME_W = 2160
+export const FRAME_H = 3840
 
 const RATIOS = {
-  "9:16": { ratio: 9 / 16, label: "9:16 — Portrait", frame: { width: FRAME_W, height: FRAME_H } },
-  "4:5": { ratio: 4 / 5, label: "4:5 — Instagram Post", frame: { width: 2160, height: 2700 } },
-  "1:1": { ratio: 1, label: "1:1 — Square", frame: { width: 2160, height: 2160 } },
-  "4:3": { ratio: 4 / 3, label: "4:3 — Classic", frame: { width: 2880, height: 2160 } },
-  "16:9": { ratio: 16 / 9, label: "16:9 — Landscape", frame: { width: 3840, height: 2160 } },
-};
+  '9:16': { ratio: 9 / 16, label: '9:16 — Portrait', frame: { width: FRAME_W, height: FRAME_H } },
+  '4:5': { ratio: 4 / 5, label: '4:5 — Instagram Post', frame: { width: 2160, height: 2700 } },
+  '1:1': { ratio: 1, label: '1:1 — Square', frame: { width: 2160, height: 2160 } },
+  '4:3': { ratio: 4 / 3, label: '4:3 — Classic', frame: { width: 2880, height: 2160 } },
+  '16:9': { ratio: 16 / 9, label: '16:9 — Landscape', frame: { width: 3840, height: 2160 } },
+}
 
 /**
  * What an edit can render at: the aspect ratio (the file's shape) and the content
@@ -31,8 +31,8 @@ export const ASPECTS = Object.fromEntries(
     ...Object.entries(RATIOS)
       .filter(([, c]) => c.ratio > f.ratio)
       .map(([box, c]) => [`${box}-in-${frame}`, { ratio: c.ratio, label: `${box} in ${frame}`, frame: f.frame }]),
-  ])
-);
+  ]),
+)
 
 /**
  * Output frame for a project ratio. The frame is the largest 4K-safe box of
@@ -40,8 +40,8 @@ export const ASPECTS = Object.fromEntries(
  * vertical canvas with black bars.
  */
 export function outputFrameFor(aspect) {
-  if (ASPECTS[aspect]?.frame) return ASPECTS[aspect].frame;
-  return RATIOS[aspect]?.frame ?? { width: FRAME_W, height: FRAME_H };
+  if (ASPECTS[aspect]?.frame) return ASPECTS[aspect].frame
+  return RATIOS[aspect]?.frame ?? { width: FRAME_W, height: FRAME_H }
 }
 
 /**
@@ -49,9 +49,9 @@ export function outputFrameFor(aspect) {
  * unless the ratio sits in a frame of another shape.
  */
 export function outputBandFor(aspect) {
-  if (ASPECTS[aspect]?.frame) return bandFor(aspect);
-  const f = outputFrameFor(aspect);
-  return { top: 0, left: 0, width: f.width, height: f.height };
+  if (ASPECTS[aspect]?.frame) return bandFor(aspect)
+  const f = outputFrameFor(aspect)
+  return { top: 0, left: 0, width: f.width, height: f.height }
 }
 
 /**
@@ -61,7 +61,7 @@ export function outputBandFor(aspect) {
  * That old strip is what made a square clip look half-width: a 1:1 box can
  * never fill a 2:1 band.
  */
-export const DEFAULT_ASPECT = "9:16";
+export const DEFAULT_ASPECT = '9:16'
 
 /**
  * A stored ratio, or the default when the project has not chosen one. The
@@ -71,8 +71,8 @@ export const DEFAULT_ASPECT = "9:16";
  * so callers do not each have to invent the same fallback.
  */
 export function readAspect(ave) {
-  const aspect = ave?.settings?.aspectRatio ?? ave?.aspectRatio;
-  return Object.hasOwn(ASPECTS, aspect) ? aspect : DEFAULT_ASPECT;
+  const aspect = ave?.settings?.aspectRatio ?? ave?.aspectRatio
+  return Object.hasOwn(ASPECTS, aspect) ? aspect : DEFAULT_ASPECT
 }
 
 /**
@@ -82,18 +82,18 @@ export function readAspect(ave) {
  * so the band and the reported ratio always name the same shape.
  */
 export function bandFor(aspect) {
-  const ratio = ASPECTS[aspect]?.ratio ?? ASPECTS[DEFAULT_ASPECT].ratio;
-  const makeEven = (n) => Math.max(2, n - (n % 2));
-  const frame = ASPECTS[aspect]?.frame ?? { width: FRAME_W, height: FRAME_H };
-  let width = frame.width;
-  let height = Math.round(width / ratio);
+  const ratio = ASPECTS[aspect]?.ratio ?? ASPECTS[DEFAULT_ASPECT].ratio
+  const makeEven = (n) => Math.max(2, n - (n % 2))
+  const frame = ASPECTS[aspect]?.frame ?? { width: FRAME_W, height: FRAME_H }
+  let width = frame.width
+  let height = Math.round(width / ratio)
   if (height > frame.height) {
-    height = frame.height;
-    width = Math.round(height * ratio);
+    height = frame.height
+    width = Math.round(height * ratio)
   }
-  width = makeEven(width);
-  height = makeEven(height);
-  return { top: Math.round((frame.height - height) / 2), left: 0, width, height };
+  width = makeEven(width)
+  height = makeEven(height)
+  return { top: Math.round((frame.height - height) / 2), left: 0, width, height }
 }
 
 /**
@@ -102,11 +102,11 @@ export function bandFor(aspect) {
  * an MLT crop filter.
  */
 export function cropFor(sw, sh, aspect) {
-  const ratio = ASPECTS[aspect]?.ratio;
-  if (!ratio || !sw || !sh) return null;
-  const source = sw / sh;
-  if (Math.abs(source - ratio) < 0.001) return null;
+  const ratio = ASPECTS[aspect]?.ratio
+  if (!ratio || !sw || !sh) return null
+  const source = sw / sh
+  if (Math.abs(source - ratio) < 0.001) return null
   return source > ratio
     ? { width: Math.round(sh * ratio), height: sh } // too wide: trim the sides
-    : { width: sw, height: Math.round(sw / ratio) }; // too tall: trim top and bottom
+    : { width: sw, height: Math.round(sw / ratio) } // too tall: trim top and bottom
 }

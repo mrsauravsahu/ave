@@ -8,19 +8,19 @@
    * spans hundreds of units costs the same as one that spans ten.
    */
   interface Props {
-    label: string;
-    value: number;
-    min: number;
-    max: number;
+    label: string
+    value: number
+    min: number
+    max: number
     /** Smallest change a drag can make, and what the arrow keys step by. */
-    step?: number;
+    step?: number
     /** Units between two minor ticks; every fifth tick is a tall one. */
-    tick?: number;
+    tick?: number
     /** Screen pixels one unit takes up. Bigger = finer control, shorter reach. */
-    pxPerUnit?: number;
+    pxPerUnit?: number
     /** What the value reads as; the raw number rounded when not given. */
-    format?: (v: number) => string;
-    onchange: (v: number) => void;
+    format?: (v: number) => string
+    onchange: (v: number) => void
   }
 
   let {
@@ -33,39 +33,39 @@
     pxPerUnit = 1.8,
     format = (v: number) => String(Math.round(v)),
     onchange,
-  }: Props = $props();
+  }: Props = $props()
 
-  const clamp = (v: number) => Math.max(min, Math.min(max, v));
-  const snap = (v: number) => clamp(Math.round(v / step) * step);
+  const clamp = (v: number) => Math.max(min, Math.min(max, v))
+  const snap = (v: number) => clamp(Math.round(v / step) * step)
 
   // The scale is drawn from `min`, so the needle sits this far into it.
-  const offset = $derived((value - min) * pxPerUnit);
-  const minorPx = $derived(tick * pxPerUnit);
+  const offset = $derived((value - min) * pxPerUnit)
+  const minorPx = $derived(tick * pxPerUnit)
 
-  let dragging = $state(false);
+  let dragging = $state(false)
 
   function start(e: PointerEvent) {
-    e.preventDefault();
-    dragging = true;
-    const startX = e.clientX;
-    const from = value;
-    const move = (ev: PointerEvent) => onchange(snap(from - (ev.clientX - startX) / pxPerUnit));
+    e.preventDefault()
+    dragging = true
+    const startX = e.clientX
+    const from = value
+    const move = (ev: PointerEvent) => onchange(snap(from - (ev.clientX - startX) / pxPerUnit))
     const up = () => {
-      dragging = false;
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+      dragging = false
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
   }
 
   function onkeydown(e: KeyboardEvent) {
-    const by = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
-    if (!by) return;
-    e.preventDefault();
-    onchange(snap(value + by * (e.shiftKey ? 10 : 1)));
+    const by = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+    if (!by) return
+    e.preventDefault()
+    onchange(snap(value + by * (e.shiftKey ? 10 : 1)))
   }
 </script>
 
@@ -96,7 +96,8 @@
     ></div>
     <div
       class="absolute inset-x-0 top-1/2 h-4 -translate-y-1/2 opacity-55"
-      style="background-image:repeating-linear-gradient(to right, currentColor 0 1.5px, transparent 1.5px {minorPx * 5}px);
+      style="background-image:repeating-linear-gradient(to right, currentColor 0 1.5px, transparent 1.5px {minorPx *
+      5}px);
              background-position-x:calc(50% - {offset}px);"
     ></div>
     <!-- The needle: where the value is read off. -->

@@ -10,39 +10,39 @@
 // stills overflows the model's context; the default num_ctx is small, so it is
 // raised explicitly for these calls.
 
-import { chat, progress } from "./backend.js";
-import { extractFrames } from "./frames.js";
-import { listSources, projectDir, sourceDurations } from "./projects.js";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { chat, progress } from './backend.js'
+import { extractFrames } from './frames.js'
+import { listSources, projectDir, sourceDurations } from './projects.js'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 
 /** Tags the planner can cut against. Anything else is folded into "other". */
-export const TAGS = ["gloves", "ride", "coffee", "food", "scenery", "people", "other"];
+export const TAGS = ['gloves', 'ride', 'coffee', 'food', 'scenery', 'people', 'other']
 
 const SCENES_SCHEMA = {
-  type: "object",
+  type: 'object',
   properties: {
     scenes: {
-      type: "array",
+      type: 'array',
       items: {
-        type: "object",
+        type: 'object',
         properties: {
-          t: { type: "number" },
-          tag: { type: "string" },
-          desc: { type: "string" },
+          t: { type: 'number' },
+          tag: { type: 'string' },
+          desc: { type: 'string' },
         },
-        required: ["t", "tag", "desc"],
+        required: ['t', 'tag', 'desc'],
       },
     },
-    summary: { type: "string" },
+    summary: { type: 'string' },
   },
-  required: ["scenes", "summary"],
-};
+  required: ['scenes', 'summary'],
+}
 
 const SYSTEM = `You are watching still frames sampled from one video, in order.
 
 For every frame, say what is happening in one short phrase, then tag it with
-exactly one of: ${TAGS.join(", ")}.
+exactly one of: ${TAGS.join(', ')}.
 
 - gloves: hands putting on, wearing, or taking off gloves
 - ride: motion — riding, driving, traffic, a road, action on the move
@@ -54,29 +54,29 @@ exactly one of: ${TAGS.join(", ")}.
 
 Return {"scenes":[{"t":<seconds>,"tag":"...","desc":"..."}],"summary":"..."}.
 Use the frame timestamps exactly as given, and return one entry per frame, in
-order. "summary" is one sentence on what this whole clip contains.`;
+order. "summary" is one sentence on what this whole clip contains.`
 
 /** Nearest sampled timestamp to what the model echoed back. */
 function snap(t, times) {
-  if (!Number.isFinite(t)) return null;
-  let best = null;
+  if (!Number.isFinite(t)) return null
+  let best = null
   for (const candidate of times) {
-    if (best == null || Math.abs(candidate - t) < Math.abs(best - t)) best = candidate;
+    if (best == null || Math.abs(candidate - t) < Math.abs(best - t)) best = candidate
   }
-  return best;
+  return best
 }
 
 /** One batch of frames, labelled. Exported for the reel planner, which reads
  * frames at chosen moments rather than every few seconds. */
 export async function labelChunk({ model, source, chunk, signal, label }) {
-  const times = chunk.map((f) => f.t);
+  const times = chunk.map((f) => f.t)
   const raw = await chat({
     model,
     messages: [
-      { role: "system", content: SYSTEM },
+      { role: 'system', content: SYSTEM },
       {
-        role: "user",
-        content: `Source: ${source}\nFrame timestamps, in order: ${times.map((t) => `${t}s`).join(", ")}`,
+        role: 'user',
+        content: `Source: ${source}\nFrame timestamps, in order: ${times.map((t) => `${t}s`).join(', ')}`,
         images: chunk.map((f) => f.b64),
       },
     ],
@@ -85,19 +85,19 @@ export async function labelChunk({ model, source, chunk, signal, label }) {
     numCtx: 32768,
     signal,
     label,
-  });
+  })
 
-  const scenes = [];
+  const scenes = []
   for (const s of Array.isArray(raw?.scenes) ? raw.scenes : []) {
-    const t = snap(Number(s?.t), times);
-    if (t == null) continue;
+    const t = snap(Number(s?.t), times)
+    if (t == null) continue
     scenes.push({
       t,
-      tag: TAGS.includes(String(s?.tag)) ? String(s.tag) : "other",
-      desc: typeof s?.desc === "string" ? s.desc.slice(0, 140) : "",
-    });
+      tag: TAGS.includes(String(s?.tag)) ? String(s.tag) : 'other',
+      desc: typeof s?.desc === 'string' ? s.desc.slice(0, 140) : '',
+    })
   }
-  return { scenes, summary: typeof raw?.summary === "string" ? raw.summary : "" };
+  return { scenes, summary: typeof raw?.summary === 'string' ? raw.summary : '' }
 }
 
 /**
@@ -105,14 +105,26 @@ export async function labelChunk({ model, source, chunk, signal, label }) {
  * what an earlier run finished, and `onBatch` hands over the same shape after
  * every batch, so a run that dies only repeats the batch it was on.
  */
-export async function indexSource({ model, project, source, duration, interval = 4, max = 40, batch = 12, signal, aspect = null, saved = null, onBatch = () => {} }) {
-  const file = path.join(projectDir(project), "public", source);
-  const { frames, cleanup } = await extractFrames(file, { duration, interval, max, aspect });
+export async function indexSource({
+  model,
+  project,
+  source,
+  duration,
+  interval = 4,
+  max = 40,
+  batch = 12,
+  signal,
+  aspect = null,
+  saved = null,
+  onBatch = () => {},
+}) {
+  const file = path.join(projectDir(project), 'public', source)
+  const { frames, cleanup } = await extractFrames(file, { duration, interval, max, aspect })
   try {
-    if (!frames.length) return { source, duration, scenes: [], summary: "" };
-    const scenes = [...(saved?.scenes ?? [])];
-    const summaries = [...(saved?.summaries ?? [])];
-    const total = Math.ceil(frames.length / batch);
+    if (!frames.length) return { source, duration, scenes: [], summary: '' }
+    const scenes = [...(saved?.scenes ?? [])]
+    const summaries = [...(saved?.summaries ?? [])]
+    const total = Math.ceil(frames.length / batch)
     for (let i = saved?.next ?? 0; i < frames.length; i += batch) {
       const { scenes: found, summary } = await labelChunk({
         model,
@@ -120,14 +132,14 @@ export async function indexSource({ model, project, source, duration, interval =
         chunk: frames.slice(i, i + batch),
         signal,
         label: `Reading ${source}, batch ${i / batch + 1} of ${total}`,
-      });
-      scenes.push(...found);
-      if (summary) summaries.push(summary);
-      onBatch({ scenes, summaries, next: i + batch });
+      })
+      scenes.push(...found)
+      if (summary) summaries.push(summary)
+      onBatch({ scenes, summaries, next: i + batch })
     }
-    return { source, duration, scenes, summary: summaries.join(" ") };
+    return { source, duration, scenes, summary: summaries.join(' ') }
   } finally {
-    cleanup();
+    cleanup()
   }
 }
 
@@ -141,19 +153,30 @@ export async function indexSource({ model, project, source, duration, interval =
  * Until it finishes, the pass keeps its progress in scene-index.partial.json
  * after every batch, so running it again carries on from there.
  */
-export async function buildSceneIndex(project, { model, interval = 4, max = 40, batch = 12, signal, refresh = process.env.GENAI_INDEX === "refresh", aspect = null } = {}) {
-  const sources = listSources(project);
-  if (!sources.length) throw new Error(`no source videos in project "${project}"`);
-  const durations = await sourceDurations(project, sources);
+export async function buildSceneIndex(
+  project,
+  {
+    model,
+    interval = 4,
+    max = 40,
+    batch = 12,
+    signal,
+    refresh = process.env.GENAI_INDEX === 'refresh',
+    aspect = null,
+  } = {},
+) {
+  const sources = listSources(project)
+  if (!sources.length) throw new Error(`no source videos in project "${project}"`)
+  const durations = await sourceDurations(project, sources)
 
-  const cacheFile = path.join(projectDir(project), ".ave", "scene-index.json");
+  const cacheFile = path.join(projectDir(project), '.ave', 'scene-index.json')
   // The framing is part of the key: the vision model judges the cropped shot,
   // so changing the project's ratio means re-reading the footage.
-  const key = { model, interval, aspect, sources: sources.map((s) => `${s}:${durations[s]}`) };
+  const key = { model, interval, aspect, sources: sources.map((s) => `${s}:${durations[s]}`) }
   if (!refresh) {
     try {
-      const cached = JSON.parse(readFileSync(cacheFile, "utf-8"));
-      if (JSON.stringify(cached.key) === JSON.stringify(key) && Array.isArray(cached.index)) return cached.index;
+      const cached = JSON.parse(readFileSync(cacheFile, 'utf-8'))
+      if (JSON.stringify(cached.key) === JSON.stringify(key) && Array.isArray(cached.index)) return cached.index
     } catch {
       // no cache, or an unreadable one — fall through and index again
     }
@@ -161,35 +184,35 @@ export async function buildSceneIndex(project, { model, interval = 4, max = 40, 
 
   // Everything a saved batch depends on, apart from its source. Sources are held
   // per file, so adding one to the project keeps the others' progress.
-  const partialFile = path.join(path.dirname(cacheFile), "scene-index.partial.json");
-  const settings = { model, interval, aspect, max, batch };
-  let partial = { settings, sources: {} };
+  const partialFile = path.join(path.dirname(cacheFile), 'scene-index.partial.json')
+  const settings = { model, interval, aspect, max, batch }
+  let partial = { settings, sources: {} }
   if (!refresh) {
     try {
-      const saved = JSON.parse(readFileSync(partialFile, "utf-8"));
-      if (JSON.stringify(saved.settings) === JSON.stringify(settings) && saved.sources) partial = saved;
+      const saved = JSON.parse(readFileSync(partialFile, 'utf-8'))
+      if (JSON.stringify(saved.settings) === JSON.stringify(settings) && saved.sources) partial = saved
     } catch {
       // nothing saved, or an unreadable file — start from the first batch
     }
   }
   const savePartial = () => {
     try {
-      mkdirSync(path.dirname(partialFile), { recursive: true });
-      writeFileSync(`${partialFile}.tmp`, JSON.stringify(partial) + "\n", "utf-8");
-      renameSync(`${partialFile}.tmp`, partialFile);
+      mkdirSync(path.dirname(partialFile), { recursive: true })
+      writeFileSync(`${partialFile}.tmp`, JSON.stringify(partial) + '\n', 'utf-8')
+      renameSync(`${partialFile}.tmp`, partialFile)
     } catch {
       // progress that cannot be saved is not a reason to fail the edit
     }
-  };
+  }
 
-  const index = [];
+  const index = []
   for (const source of sources) {
-    const id = `${source}:${durations[source]}`;
-    const saved = partial.sources[id];
+    const id = `${source}:${durations[source]}`
+    const saved = partial.sources[id]
     if (saved?.entry) {
-      progress(`Already read ${source}`);
-      index.push(saved.entry);
-      continue;
+      progress(`Already read ${source}`)
+      index.push(saved.entry)
+      continue
     }
     const entry = await indexSource({
       model,
@@ -203,33 +226,33 @@ export async function buildSceneIndex(project, { model, interval = 4, max = 40, 
       aspect,
       saved,
       onBatch: (state) => {
-        partial.sources[id] = state;
-        savePartial();
+        partial.sources[id] = state
+        savePartial()
       },
-    });
-    partial.sources[id] = { entry };
-    savePartial();
-    index.push(entry);
+    })
+    partial.sources[id] = { entry }
+    savePartial()
+    index.push(entry)
   }
 
   try {
-    mkdirSync(path.dirname(cacheFile), { recursive: true });
-    writeFileSync(cacheFile, JSON.stringify({ key, index }, null, 2) + "\n", "utf-8");
-    rmSync(partialFile, { force: true });
+    mkdirSync(path.dirname(cacheFile), { recursive: true })
+    writeFileSync(cacheFile, JSON.stringify({ key, index }, null, 2) + '\n', 'utf-8')
+    rmSync(partialFile, { force: true })
   } catch {
     // a cache that cannot be written is not a reason to fail the edit
   }
-  return index;
+  return index
 }
 
 /** The scene index as the planner reads it: compact, timestamped, one line per scene. */
 export function sceneBlock(index) {
-  const lines = ["Scenes found in the footage:"];
+  const lines = ['Scenes found in the footage:']
   for (const entry of index) {
-    lines.push(`- ${entry.source} (${entry.duration ?? "?"}s): ${entry.summary || "(no summary)"}`);
+    lines.push(`- ${entry.source} (${entry.duration ?? '?'}s): ${entry.summary || '(no summary)'}`)
     for (const s of entry.scenes) {
-      lines.push(`    ${s.t}s  ${s.tag.padEnd(8)} ${s.desc}`);
+      lines.push(`    ${s.t}s  ${s.tag.padEnd(8)} ${s.desc}`)
     }
   }
-  return lines;
+  return lines
 }

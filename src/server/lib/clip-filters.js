@@ -38,48 +38,48 @@
 //                 that axis. 0 (default) is centred, -1 flush left/top, +1 flush
 //                 right/bottom. Ignored by a stretch, which keeps every pixel.
 
-import { ASPECTS } from "./aspects.js";
-import { normalizeSourceCrop } from "./source-crop.js";
-import { resolveLut } from "./luts.js";
-import { normalizeColor, normalizeStrength } from "./grade.js";
+import { ASPECTS } from './aspects.js'
+import { normalizeSourceCrop } from './source-crop.js'
+import { resolveLut } from './luts.js'
+import { normalizeColor, normalizeStrength } from './grade.js'
 
 /** A crop offset clamped to -1..1; anything unusable reads as centred. */
 const clampOffset = (v) => {
-  const n = Number(v);
-  return Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0;
-};
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0
+}
 
 /** The filter types the renderer understands. Anything else is ignored. */
-export const FILTER_TYPES = ["lut", "color", "crop", "transition", "animation", "overlay"];
+export const FILTER_TYPES = ['lut', 'color', 'crop', 'transition', 'animation', 'overlay']
 
 /**
  * Clean one filter into its canonical shape, or null if it is unusable.
  * `id` is assigned by the caller; this is about the effect and its options.
  */
 export function normalizeFilter(f, i = 0) {
-  if (!f || typeof f !== "object") return null;
-  const type = typeof f.type === "string" ? f.type.trim().toLowerCase() : "";
-  if (type === "lut") {
+  if (!f || typeof f !== 'object') return null
+  const type = typeof f.type === 'string' ? f.type.trim().toLowerCase() : ''
+  if (type === 'lut') {
     // Only keep a LUT that actually resolves on disk; a name the model invented
     // must not reach the MLT document.
-    const lut = typeof f.lut === "string" ? f.lut.trim() : "";
-    if (!lut || !resolveLut(lut)) return null;
-    const strength = normalizeStrength(f.strength);
-    return { id: `filter-${i}`, type: "lut", lut, ...(strength < 100 ? { strength } : {}) };
+    const lut = typeof f.lut === 'string' ? f.lut.trim() : ''
+    if (!lut || !resolveLut(lut)) return null
+    const strength = normalizeStrength(f.strength)
+    return { id: `filter-${i}`, type: 'lut', lut, ...(strength < 100 ? { strength } : {}) }
   }
-  if (type === "color") {
-    const color = normalizeColor(f);
-    return color ? { id: `filter-${i}`, type: "color", ...color } : null;
+  if (type === 'color') {
+    const color = normalizeColor(f)
+    return color ? { id: `filter-${i}`, type: 'color', ...color } : null
   }
-  if (type === "crop") {
-    const aspectRatio = Object.hasOwn(ASPECTS, f.aspectRatio) ? f.aspectRatio : null;
-    if (!aspectRatio) return null;
+  if (type === 'crop') {
+    const aspectRatio = Object.hasOwn(ASPECTS, f.aspectRatio) ? f.aspectRatio : null
+    if (!aspectRatio) return null
     // A free crop. Dropped when it is malformed or covers the whole picture, in
     // which case the ratio and offsets above are what the clip asks for.
-    const rect = normalizeSourceCrop(f.rect);
+    const rect = normalizeSourceCrop(f.rect)
     return {
       id: `filter-${i}`,
-      type: "crop",
+      type: 'crop',
       aspectRatio,
       ...(rect ? { rect } : {}),
       // Squeeze the frame into the ratio instead of cropping it. Default false:
@@ -89,70 +89,70 @@ export function normalizeFilter(f, i = 0) {
       // leaves on that axis (0 = centred, the old behaviour).
       offsetX: clampOffset(f.offsetX),
       offsetY: clampOffset(f.offsetY),
-    };
+    }
   }
-  if (type === "transition" && typeof f.kind === "string" && f.kind.trim()) {
+  if (type === 'transition' && typeof f.kind === 'string' && f.kind.trim()) {
     return {
       id: `filter-${i}`,
-      type: "transition",
+      type: 'transition',
       kind: f.kind.trim(),
       duration: Number(f.duration) || 0.3,
-    };
+    }
   }
-  if (type === "animation" && typeof f.kind === "string" && f.kind.trim()) {
+  if (type === 'animation' && typeof f.kind === 'string' && f.kind.trim()) {
     return {
       id: `filter-${i}`,
-      type: "animation",
+      type: 'animation',
       kind: f.kind.trim(),
       start: Number(f.start) || 0,
       end: Number(f.end) || 1,
-    };
+    }
   }
-  if (type === "overlay" && typeof f.source === "string" && f.source.trim()) {
-    const position = ["bottom-right", "bottom-left", "top-right", "top-left"].includes(f.position)
+  if (type === 'overlay' && typeof f.source === 'string' && f.source.trim()) {
+    const position = ['bottom-right', 'bottom-left', 'top-right', 'top-left'].includes(f.position)
       ? f.position
-      : "bottom-right";
+      : 'bottom-right'
     return {
       id: `filter-${i}`,
-      type: "overlay",
+      type: 'overlay',
       source: f.source.trim(),
       position,
       size: Math.min(Math.max(Number(f.size) || 0.3, 0.1), 0.8),
-      shape: f.shape === "circle" ? "circle" : "rect",
-    };
+      shape: f.shape === 'circle' ? 'circle' : 'rect',
+    }
   }
-  return null;
+  return null
 }
 
 /** Clean a clip's whole filter list. Empty in, empty out. */
 export function normalizeFilters(list) {
-  const out = [];
+  const out = []
   for (const f of Array.isArray(list) ? list : []) {
-    const clean = normalizeFilter(f, out.length);
-    if (clean) out.push(clean);
+    const clean = normalizeFilter(f, out.length)
+    if (clean) out.push(clean)
   }
-  return out;
+  return out
 }
 
 /** The clip's crop filter, if it has one, else null. */
 export function clipFiltersCrop(filters) {
-  return (Array.isArray(filters) ? filters : []).find((f) => f?.type === "crop") ?? null;
+  return (Array.isArray(filters) ? filters : []).find((f) => f?.type === 'crop') ?? null
 }
 
 /** LUT filters -> MLT filter elements, for a playlist entry. */
 export function clipFiltersMlt(filters) {
-  const lines = [];
+  const lines = []
   for (const f of Array.isArray(filters) ? filters : []) {
-    if (f?.type !== "lut") continue;
+    if (f?.type !== 'lut') continue
     // `file` is the cube resolveGrade settled on (lib/grade.js).
-    const p = f.file ?? resolveLut(f.lut);
-    if (!p) continue;
+    const p = f.file ?? resolveLut(f.lut)
+    if (!p) continue
     lines.push(
       `<!-- Clip LUT: ${f.lut} -->`,
       `<filter mlt_service="avfilter.lut3d">`,
       `  <property name="av.file">${p}</property>`,
-      `</filter>`
-    );
+      `</filter>`,
+    )
   }
-  return lines;
+  return lines
 }

@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { Button, buttonVariants } from '$lib/components/ui/button';
-  import * as InputGroup from '$lib/components/ui/input-group';
-  import * as Popover from '$lib/components/ui/popover';
-  import { cn } from '$lib/utils';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import { loadFont, loadLocalFonts } from "$lib/fonts";
-  import Search from "@lucide/svelte/icons/search";
+  import { Button, buttonVariants } from '$lib/components/ui/button'
+  import * as InputGroup from '$lib/components/ui/input-group'
+  import * as Popover from '$lib/components/ui/popover'
+  import { cn } from '$lib/utils'
+  import ChevronDown from '@lucide/svelte/icons/chevron-down'
+  import { loadFont, loadLocalFonts } from '$lib/fonts'
+  import Search from '@lucide/svelte/icons/search'
 
   /**
    * Font family picker. Each family is previewed in itself, so the choice is
@@ -17,73 +17,83 @@
    * that has to resolve it.
    */
   interface Props {
-    value: string | null;
-    fonts: string[];
+    value: string | null
+    fonts: string[]
     /**
      * Which way the menu opens; it flips when there is no room.
      */
-    direction?: "bottom" | "top";
+    direction?: 'bottom' | 'top'
     /** Label for the "unset" entry — the project default, or the built-in. */
-    inheritLabel?: string;
+    inheritLabel?: string
     /** Family the unset entry actually resolves to, previewed alongside. */
-    inheritFont?: string | null;
-    width?: string;
+    inheritFont?: string | null
+    width?: string
     /** Type size for the previewed names. Larger where the row has room. */
-    previewClass?: string;
+    previewClass?: string
     /**
      * Show the search box and list in place instead of in a dropdown, for a
      * popup or sheet whose scrolling would clip a dropdown.
      */
-    inline?: boolean;
-    onchange: (font: string | null) => void;
+    inline?: boolean
+    onchange: (font: string | null) => void
   }
 
   let {
     value,
     fonts,
-    direction = "bottom",
-    inheritLabel = "Default",
+    direction = 'bottom',
+    inheritLabel = 'Default',
     inheritFont = null,
-    width = "w-44",
-    previewClass = "text-xs",
+    width = 'w-44',
+    previewClass = 'text-xs',
     inline = false,
     onchange,
-  }: Props = $props();
+  }: Props = $props()
 
-  let filter = $state("");
-  let open = $state(false);
+  let filter = $state('')
+  let open = $state(false)
 
   // The system's fonts resolve by name on this machine; these may not.
   $effect(() => {
-    loadLocalFonts();
-    loadFont(value ?? inheritFont);
-  });
+    loadLocalFonts()
+    loadFont(value ?? inheritFont)
+  })
   // The unset entry already offers the family it is named after.
   const shown = $derived(
     fonts.filter(
-      (f) => f !== inheritLabel && (!filter.trim() || f.toLowerCase().includes(filter.trim().toLowerCase()))
-    )
-  );
+      (f) => f !== inheritLabel && (!filter.trim() || f.toLowerCase().includes(filter.trim().toLowerCase())),
+    ),
+  )
 
-  const style = (f: string | null) => (f ? `font-family: "${f}", system-ui, sans-serif` : "");
+  const style = (f: string | null) => (f ? `font-family: "${f}", system-ui, sans-serif` : '')
 
   function pick(font: string | null) {
-    onchange(font);
-    if (inline) return;
-    filter = "";
-    open = false;
+    onchange(font)
+    if (inline) return
+    filter = ''
+    open = false
   }
 </script>
 
 {#snippet options()}
   <li>
-    <Button variant={value === null ? "secondary" : "ghost"} size="sm" class="h-auto w-full justify-start py-1 {previewClass}" onclick={() => pick(null)}>
+    <Button
+      variant={value === null ? 'secondary' : 'ghost'}
+      size="sm"
+      class="h-auto w-full justify-start py-1 {previewClass}"
+      onclick={() => pick(null)}
+    >
       <span style={style(inheritFont)}>{inheritLabel}</span>
     </Button>
   </li>
   {#each shown as f}
     <li>
-      <Button variant={value === f ? "secondary" : "ghost"} size="sm" class="h-auto w-full justify-start py-1 {previewClass}" onclick={() => pick(f)}>
+      <Button
+        variant={value === f ? 'secondary' : 'ghost'}
+        size="sm"
+        class="h-auto w-full justify-start py-1 {previewClass}"
+        onclick={() => pick(f)}
+      >
         <span class="truncate" style={style(f)}>{f}</span>
       </Button>
     </li>
@@ -109,7 +119,14 @@
   </div>
 {:else}
   <Popover.Root bind:open>
-    <Popover.Trigger class={cn(buttonVariants({ variant: "outline" }), "h-9 max-w-full shrink justify-between font-normal", width, previewClass)}>
+    <Popover.Trigger
+      class={cn(
+        buttonVariants({ variant: 'outline' }),
+        'h-9 max-w-full shrink justify-between font-normal',
+        width,
+        previewClass,
+      )}
+    >
       <span class="truncate" style={style(value ?? inheritFont)}>{value ?? inheritLabel}</span>
       <ChevronDown class="size-4 text-muted-foreground" aria-hidden="true" />
     </Popover.Trigger>

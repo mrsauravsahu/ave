@@ -3,21 +3,15 @@
   import { Button } from '$lib/components/ui/button'
   import X from '@lucide/svelte/icons/x'
 
-  /**
-   * Suggests adding ave to the home screen, so it opens like any other app. For
-   * a phone or tablet in a browser tab, until dismissed. Chrome hands over an
-   * install dialog to open; iOS has no such call, so there it says where to tap.
-   * Stays mounted while hidden: Chrome offers the dialog once, early.
-   */
   let { show }: { show: boolean } = $props()
 
   const DISMISSED = 'ave.installDismissed'
-  // Chrome's event, which TypeScript's DOM types leave out.
   type InstallEvent = Event & { prompt(): Promise<unknown> }
 
   let ios = $state(false)
   let offer = $state<InstallEvent | null>(null)
 
+  // Kept mounted while hidden: Chrome offers its install dialog once, early.
   onMount(() => {
     // Only iOS browsers have navigator.standalone; true means already installed.
     const { standalone } = navigator as Navigator & { standalone?: boolean }
@@ -39,7 +33,6 @@
   })
 
   async function install() {
-    // The event opens its dialog once.
     const event = offer
     offer = null
     await event?.prompt()

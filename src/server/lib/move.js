@@ -1,5 +1,5 @@
-import { copyFileSync, cpSync, mkdirSync, renameSync, rmSync, unlinkSync } from "fs";
-import path from "path";
+import { copyFileSync, cpSync, mkdirSync, renameSync, rmSync, unlinkSync } from 'fs'
+import path from 'path'
 
 // rename(2) cannot cross filesystems — it fails with EXDEV — and ave moves files
 // across them routinely: the repo-local library and the multer upload dir sit on
@@ -12,24 +12,24 @@ import path from "path";
 
 /** Move a file, copying across a filesystem boundary if rename cannot. */
 export function moveFile(src, dest) {
-  mkdirSync(path.dirname(dest), { recursive: true });
+  mkdirSync(path.dirname(dest), { recursive: true })
   try {
-    renameSync(src, dest);
+    renameSync(src, dest)
   } catch (err) {
-    if (err.code !== "EXDEV") throw err;
-    copyFileSync(src, dest);
-    unlinkSync(src);
+    if (err.code !== 'EXDEV') throw err
+    copyFileSync(src, dest)
+    unlinkSync(src)
   }
 }
 
 /** The same for a directory, which copyFileSync cannot do. */
 export function moveDir(src, dest) {
-  mkdirSync(path.dirname(dest), { recursive: true });
+  mkdirSync(path.dirname(dest), { recursive: true })
   try {
-    renameSync(src, dest);
+    renameSync(src, dest)
   } catch (err) {
-    if (err.code !== "EXDEV") throw err;
-    cpSync(src, dest, { recursive: true });
-    rmSync(src, { recursive: true, force: true });
+    if (err.code !== 'EXDEV') throw err
+    cpSync(src, dest, { recursive: true })
+    rmSync(src, { recursive: true, force: true })
   }
 }
