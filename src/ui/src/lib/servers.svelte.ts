@@ -137,6 +137,12 @@ export function activeServer(): AveServer | undefined {
 	return servers.find((s) => s.id === connected.server);
 }
 
+/** Whether there is a server to ask: one that answered, or has before and is being asked again. */
+export function serverOnline(): boolean {
+	const s = activeServer();
+	return s?.status === 'ok' || (s?.status === null && !!s.app);
+}
+
 /** Whether the connected server has the AI features on. Kept from the last probe, so a reload does not flicker. */
 export function aiEnabled(): boolean {
 	return activeServer()?.ai === true;

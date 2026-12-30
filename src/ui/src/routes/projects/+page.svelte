@@ -13,6 +13,7 @@
 	import type { ProjectSummary } from '$lib/api';
 	import { parseProjectName, projectTitle } from '$lib/projectName';
 	import { accounts, setAccount } from '$lib/accounts.svelte';
+	import { serverOnline } from '$lib/servers.svelte';
 
 	let projects = $state<ProjectSummary[]>([]);
 	let loading = $state(true);
@@ -67,7 +68,7 @@
 	const originLabel = (p: ProjectSummary) => (p.origin === 'ai' ? 'AI generated' : 'Human');
 
 	onMount(async () => {
-		projects = await getProjects();
+		if (serverOnline()) projects = await getProjects();
 		loading = false;
 	});
 </script>
@@ -81,7 +82,7 @@
 			{#if visible.length}
 				<span class="text-xs text-muted-foreground/80">{visible.length}</span>
 			{/if}
-			<Button href="/create"><Plus size={14} /> New project</Button>
+			<Button href="/create" disabled={!serverOnline()}><Plus size={14} /> New project</Button>
 		</div>
 	</div>
 
@@ -115,7 +116,7 @@
 			title="No projects yet"
 			description="A project is several clips cut into one video. Start an empty one and upload into it, or pick clips you already have."
 		>
-			<Button href="/create"><Plus size={14} /> New project</Button>
+			<Button href="/create" disabled={!serverOnline()}><Plus size={14} /> New project</Button>
 			<Button variant="outline" href="/"><Film size={14} /> Pick from Clips</Button>
 		</EmptyState>
 	{:else if inScope.length === 0}
@@ -125,7 +126,7 @@
 			title="No projects for @{accounts.current}"
 			description="{hidden} project{hidden === 1 ? ' belongs' : 's belong'} to other accounts and {hidden === 1 ? 'is' : 'are'} hidden."
 		>
-			<Button href="/create"><Plus size={14} /> New project</Button>
+			<Button href="/create" disabled={!serverOnline()}><Plus size={14} /> New project</Button>
 			<Button variant="outline" onclick={() => setAccount(null)}><List size={14} /> Show all accounts</Button>
 		</EmptyState>
 	{:else if visible.length === 0}

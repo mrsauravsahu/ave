@@ -26,7 +26,7 @@
 	import ClipThumb from '$lib/ClipThumb.svelte';
 	import GeneratePanel from '$lib/GeneratePanel.svelte';
 	import { header } from '$lib/header.svelte';
-	import { activeServer, aiEnabled } from '$lib/servers.svelte';
+	import { activeServer, aiEnabled, serverOnline } from '$lib/servers.svelte';
 	import {
 		getClips,
 		uploadClips,
@@ -149,6 +149,10 @@
 	);
 
 	async function loadClips(reset = false) {
+		if (!serverOnline()) {
+			loaded = true;
+			return;
+		}
 		if (loading) return;
 		loading = true;
 		try {
@@ -185,7 +189,7 @@
 		selecting = false;
 		selected = [];
 		if (f === 'ideas') {
-			stickies = await getLibraryStickies();
+			stickies = serverOnline() ? await getLibraryStickies() : [];
 		} else if (f === 'device') {
 			deviceClips = [];
 			await loadDeviceClips(true);
@@ -476,7 +480,7 @@
 <input bind:this={fileInput} type="file" accept="video/*" multiple class="hidden" onchange={handleUpload} />
 
 {#snippet uploadAction()}
-	<Button onclick={() => fileInput?.click()} disabled={uploading}>
+	<Button onclick={() => fileInput?.click()} disabled={uploading || !serverOnline()}>
 		{#if uploading}
 			<Spinner class="size-3.5" /> Uploading… {uploadPct}%
 		{:else}
@@ -714,7 +718,7 @@
 			title="Upload a clip to get started"
 			description="Centre the audio, crop it, trim it. No project needed."
 		>
-			<Button onclick={() => fileInput?.click()}><Upload size={14} /> Upload clips</Button>
+			<Button onclick={() => fileInput?.click()} disabled={!serverOnline()}><Upload size={14} /> Upload clips</Button>
 			<Button variant="outline" href="/ingest"><Import size={14} /> Ingest from a card</Button>
 		</EmptyState>
 	{:else}
@@ -832,7 +836,7 @@
 <!-- Phone: upload as a FAB, just above the tab bar where a thumb reaches it.
      Hidden while selecting so it never covers the selection's own action. -->
 {#if !selecting}
-	<Button size="lg" class="absolute right-4 bottom-4 z-20 gap-2 rounded-full px-5 shadow-lg md:hidden" onclick={() => fileInput?.click()} disabled={uploading} title="Upload clips">
+	<Button size="lg" class="absolute right-4 bottom-4 z-20 gap-2 rounded-full px-5 shadow-lg md:hidden" onclick={() => fileInput?.click()} disabled={uploading || !serverOnline()} title="Upload clips">
 		{#if uploading}
 			<Spinner class="size-5" /> {uploadPct}%
 		{:else}
