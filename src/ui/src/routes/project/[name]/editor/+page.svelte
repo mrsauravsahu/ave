@@ -6286,6 +6286,9 @@
       /* no transcript, or the server went away: the clip still changes */
     }
     clips = clips.map((c) => (c.id === id ? { ...c, source, tracked } : c))
+    // The preview changes file only on a seek.
+    await tick()
+    seekAssembled(assembledTime)
   }
 
   // --- Freeze: hold the frame at the needle for a few seconds ---
