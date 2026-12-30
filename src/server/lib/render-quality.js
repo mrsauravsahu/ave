@@ -10,11 +10,11 @@
  */
 export const RENDER_QUALITIES = {
   standard: { crf: 23 },
-  max: { crf: 14, preset: "slow", ab: "320k" },
-};
+  max: { crf: 14, preset: 'slow', ab: '320k' },
+}
 
 export function renderQualityOf(q) {
-  return typeof q === "string" && Object.hasOwn(RENDER_QUALITIES, q) ? q : "standard";
+  return typeof q === 'string' && Object.hasOwn(RENDER_QUALITIES, q) ? q : 'standard'
 }
 
 /**
@@ -22,9 +22,13 @@ export function renderQualityOf(q) {
  * 25 of them and x264 one set per core: 5.5 GB for a few seconds on 12 cores. With
  * these it is 3.4 GB, no slower, and the video is the same to the bit.
  */
-const MEMORY = ["threads=4", "buffer=2"];
+const MEMORY = ['threads=4', 'buffer=2']
 
 /** `key=value` properties for melt's `-consumer avformat:<file>` at `quality`. */
 export function consumerArgs(quality) {
-  return ["vcodec=libx264", ...MEMORY, ...Object.entries(RENDER_QUALITIES[renderQualityOf(quality)]).map(([k, v]) => `${k}=${v}`)];
+  return [
+    'vcodec=libx264',
+    ...MEMORY,
+    ...Object.entries(RENDER_QUALITIES[renderQualityOf(quality)]).map(([k, v]) => `${k}=${v}`),
+  ]
 }

@@ -1,10 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
-import path from "path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
+import path from 'path'
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
+const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..')
 // AVE_SETTINGS_FILE points it elsewhere, so a test server never flips the
 // owner's switches.
-const SETTINGS_FILE = process.env.AVE_SETTINGS_FILE ? path.resolve(process.env.AVE_SETTINGS_FILE) : path.join(REPO_ROOT, "library", "settings.json");
+const SETTINGS_FILE = process.env.AVE_SETTINGS_FILE
+  ? path.resolve(process.env.AVE_SETTINGS_FILE)
+  : path.join(REPO_ROOT, 'library', 'settings.json')
 
 // Library-wide switches. Small enough to be one file read per request; the
 // alternative is a cache that goes stale whenever the file is edited by hand,
@@ -28,9 +30,9 @@ const DEFAULTS = {
   reelsAccount: null,
   reelCount: 2,
   // "short" (15-30 s) | "medium" (30-60 s) | "precise" (exactly reelSeconds).
-  reelLength: "short",
+  reelLength: 'short',
   reelSeconds: 30,
-};
+}
 
 /**
  * An env override for one switch, for the phone: ave there is a file source, and
@@ -39,33 +41,31 @@ const DEFAULTS = {
  * or should not. Set AVE_AUTO_SUBTITLES=0 to refuse the job at the source.
  */
 function autoSubtitlesOverride() {
-  const v = process.env.AVE_AUTO_SUBTITLES;
-  if (v == null || v === "") return null;
-  return !/^(0|false|no|off)$/i.test(v);
+  const v = process.env.AVE_AUTO_SUBTITLES
+  if (v == null || v === '') return null
+  return !/^(0|false|no|off)$/i.test(v)
 }
 
 export function getSettings() {
   try {
-    const stored = existsSync(SETTINGS_FILE)
-      ? JSON.parse(readFileSync(SETTINGS_FILE, "utf-8"))
-      : {};
-    const settings = { ...DEFAULTS, ...stored };
-    const override = autoSubtitlesOverride();
-    if (override !== null) settings.autoSubtitleClips = override;
-    return settings;
+    const stored = existsSync(SETTINGS_FILE) ? JSON.parse(readFileSync(SETTINGS_FILE, 'utf-8')) : {}
+    const settings = { ...DEFAULTS, ...stored }
+    const override = autoSubtitlesOverride()
+    if (override !== null) settings.autoSubtitleClips = override
+    return settings
   } catch {
     // A corrupt file must not take the server down with it — the defaults are
     // the same ones a fresh install runs on.
-    return { ...DEFAULTS };
+    return { ...DEFAULTS }
   }
 }
 
 export function saveSettings(patch) {
-  const next = { ...getSettings(), ...patch };
-  const dir = path.dirname(SETTINGS_FILE);
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  writeFileSync(SETTINGS_FILE, JSON.stringify(next, null, 2));
-  return next;
+  const next = { ...getSettings(), ...patch }
+  const dir = path.dirname(SETTINGS_FILE)
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+  writeFileSync(SETTINGS_FILE, JSON.stringify(next, null, 2))
+  return next
 }
 
-export { DEFAULTS as SETTINGS_DEFAULTS };
+export { DEFAULTS as SETTINGS_DEFAULTS }
