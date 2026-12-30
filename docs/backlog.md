@@ -60,7 +60,8 @@ and is not done while its row says **differs** or **unchecked**.
 | Bake and render progress | unchecked | unchecked | fixed in code, not yet tried on screen | 8.14 |
 | Edit rows on the project page | unchecked | unchecked | fixed in code, not yet tried on screen | 3.5 |
 | Remove an audio clip | differs | same | the x is hidden on a phone | 4.3 |
-| Close a single gap | differs | same | needs a right-click | 4.9 |
+| Close a single gap | differs | same | needs a right-click | 4.33 |
+| Reorder timeline clips | unchecked | unchecked | browser drag only, likely fails on a phone | 4.32 |
 | Editor layout | same | differs | desktop still stacks vertically | 4.17 |
 
 ---
@@ -682,6 +683,19 @@ Cutting on the timeline: every element type (clip, layer, reference, text, subti
   a learned stabiliser only if both fall short.
 - **To decide:** whether it is baked once as a stabilised proxy at ingest or a
   per-clip filter baked at render, like LUTs.
+
+## 4.32 Timeline clips can be reordered by touch (P2) [new]
+- **Problem:** the editor's Reorder mode uses the browser's own drag only, which
+  may not work on an iPhone. (suspected, not tried on a device)
+- **Done when:** press and hold a clip and drag it on a phone, as source rows do
+  (4.21); a mouse keeps the native drag.
+- **Evidence:** E: `draggable={reorderMode}`, `onClipDragStart`.
+
+## 4.33 A single gap can be removed by touch (P3) [new]
+- **Problem:** removing one gap takes a right-click. Remove all gaps (4.9) still
+  works on a phone.
+- **Done when:** tapping or holding a gap offers Remove gap.
+- **Evidence:** E: `openGapMenu`.
 
 # Epic 5: Captions, text and fonts
 
@@ -1439,6 +1453,13 @@ ave installed on an Android phone: up to date, able to save files, and on a conn
 - **Done when:** with no server connected, a person can do a first small edit in
   the browser and keep the result. Which actions make the cut is still to be
   decided.
+
+## 9.12 Share says when it can't (P3) [new]
+- **Problem:** Share on a clip's result does nothing and shows no message over
+  plain http. On an iPhone a large clip may also never open the share sheet.
+  (the second is suspected)
+- **Done when:** Share either opens the sheet or says why not and offers Save.
+- **Evidence:** `src/ui/src/routes/clip/[name]/+page.svelte` `share()`.
 
 ---
 
