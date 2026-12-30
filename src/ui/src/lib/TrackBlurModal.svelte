@@ -7,13 +7,13 @@
   import Pause from '@lucide/svelte/icons/pause'
   import X from '@lucide/svelte/icons/x'
   /**
-   * Blur something that moves through a clip. The user boxes it on one frame and
-   * the server tracks it and writes a blurred copy of the video, which they check
-   * here before the clip uses it. Where the box slid off, another box from that
-   * moment fixes it.
+   * Blur something that moves through a clip. The user outlines it on one frame
+   * and confirms it, then the server tracks it and writes a blurred copy of the
+   * video, which they check here before the clip uses it. Where the box slid off,
+   * another one from that moment fixes it.
    */
   import * as api from '$lib/api'
-  import CropBox from '$lib/CropBox.svelte'
+  import TrackBox from '$lib/TrackBox.svelte'
   import type { Box } from '$lib/crop-box'
 
   interface Props {
@@ -53,6 +53,8 @@
   let playing = $state(false)
   let job = $state<api.TrackJob | null>(null)
   let working = $state(false)
+  // The outline is held still on its frame until the user says it is the right one.
+  let confirming = $state(false)
   let error = $state('')
   let lost = $state<[number, number][]>([])
   // The copy's own proxy is made after the copy; until then its file plays.
@@ -73,6 +75,15 @@
     videoEl?.pause()
     time = t
     if (videoEl) videoEl.currentTime = t
+  }
+
+  /** Hold the frame on screen: tracking starts from exactly what the outline is seen on. */
+  function confirm() {
+    if (!videoEl) return
+    videoEl.pause()
+    time = Math.min(Math.max(videoEl.currentTime, start), end)
+    error = ''
+    confirming = true
   }
 
   function toggle() {
@@ -101,8 +112,8 @@
     const seed = { t: time, x: box.x, y: box.y, w: box.width, h: box.height }
     // A box drawn on a frame that already has one replaces it.
     const next = [...seeds.filter((s) => Math.abs(s.t - time) > 0.05), seed]
-    videoEl?.pause()
     working = true
+    confirming = false
     error = ''
     job = null
     try {
@@ -128,6 +139,7 @@
 
   function fix() {
     videoEl?.pause()
+    if (videoEl) time = videoEl.currentTime
     copy = ''
   }
 
@@ -159,8 +171,10 @@
       {#if copy}
         Watch the whole clip. The box can slide onto something else without saying so; where it does, pause and fix it
         from there.
+      {:else if confirming}
+        Is the red outline on what you want to track? Tracking goes both ways from this frame.
       {:else}
-        Put the box over what to hide, on any frame. It is tracked both ways from there, over this clip's stretch.
+        On any frame, drag to outline what to hide, or move and resize the red outline.
       {/if}
     </p>
 
@@ -179,14 +193,14 @@
           onplay={() => (playing = true)}
           onpause={() => (playing = false)}
         ></video>
-        {#if !copy && !working}
-          <CropBox {box} onchange={(b) => (box = b)} />
+        {#if !copy}
+          <TrackBox {box} round={shape === 'ellipse'} locked={confirming || working} onchange={(b) => (box = b)} />
         {/if}
       </div>
     </div>
 
     <div class="mt-3 flex items-center gap-2">
-      <Button variant="ghost" size="sm" onclick={toggle} aria-label={playing ? 'Pause' : 'Play'} disabled={working}>
+      <Button variant="ghost" size="sm" onclick={toggle} aria-label={playing ? 'Pause' : 'Play'} disabled={working || confirming}>
         {#if playing}<Pause size={14} />{:else}<Play size={14} />{/if}
       </Button>
       <Range
@@ -196,7 +210,7 @@
         step="0.04"
         value={time}
         oninput={(e) => seek(Number(e.currentTarget.value))}
-        disabled={working}
+        disabled={working || confirming}
         aria-label="Scrub"
       />
       <span class="w-14 shrink-0 text-right font-mono text-[0.6875rem] text-muted-foreground">{clock(time)}</span>
@@ -246,8 +260,11 @@
       {#if copy}
         <Button variant="ghost" onclick={fix}>Fix from here</Button>
         <Button onclick={use}>Use this</Button>
+      {:else if confirming}
+        <Button variant="ghost" onclick={() => (confirming = false)}>Change</Button>
+        <Button onclick={run}>{seeds.length ? 'Track again' : 'Track this'}</Button>
       {:else}
-        <Button onclick={run} disabled={working}>{seeds.length ? 'Blur again' : 'Blur it'}</Button>
+        <Button onclick={confirm} disabled={working}>Confirm selection</Button>
       {/if}
     </div>
   </Dialog.Content>

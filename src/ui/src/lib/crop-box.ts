@@ -50,11 +50,26 @@ export function lockAspect(start: Box, handle: Exclude<Handle, 'move'>, width: n
 }
 
 /**
- * The box after dragging `handle` by (dx, dy), in fractions of the picture.
- * 'move' slides the whole box; the others move one or two edges. `lock` keeps
- * the shape it had when the drag started.
+ * The box drawn by dragging from one point to another, in fractions of the
+ * picture: kept inside it, and at least `min` on each side.
  */
-export function dragBox(start: Box, handle: Handle, dx: number, dy: number, lock: boolean): Box {
+export function boxBetween(from: { x: number; y: number }, to: { x: number; y: number }, min = MIN_SIDE): Box {
+  const inside = (v: number) => Math.min(Math.max(v, 0), 1)
+  const side = (a: number, b: number) => {
+    const size = Math.max(Math.abs(inside(a) - inside(b)), min)
+    return { at: Math.min(inside(a), inside(b), 1 - size), size }
+  }
+  const across = side(from.x, to.x)
+  const down = side(from.y, to.y)
+  return { x: across.at, y: down.at, width: across.size, height: down.size }
+}
+
+/**
+ * The box after dragging `handle` by (dx, dy), in fractions of the picture.
+ * 'move' slides the whole box; the others move one or two edges, to no less than
+ * `min` a side. `lock` keeps the shape it had when the drag started.
+ */
+export function dragBox(start: Box, handle: Handle, dx: number, dy: number, lock: boolean, min = MIN_SIDE): Box {
   let { x, y, width, height } = start
   if (handle === 'move') {
     x = Math.min(Math.max(start.x + dx, 0), 1 - width)
@@ -62,15 +77,15 @@ export function dragBox(start: Box, handle: Handle, dx: number, dy: number, lock
     return { x, y, width, height }
   }
   if (handle.includes('w')) {
-    x = Math.min(Math.max(start.x + dx, 0), start.x + start.width - MIN_SIDE)
+    x = Math.min(Math.max(start.x + dx, 0), start.x + start.width - min)
     width = start.x + start.width - x
   }
-  if (handle.includes('e')) width = Math.min(Math.max(start.width + dx, MIN_SIDE), 1 - start.x)
+  if (handle.includes('e')) width = Math.min(Math.max(start.width + dx, min), 1 - start.x)
   if (handle.includes('n')) {
-    y = Math.min(Math.max(start.y + dy, 0), start.y + start.height - MIN_SIDE)
+    y = Math.min(Math.max(start.y + dy, 0), start.y + start.height - min)
     height = start.y + start.height - y
   }
-  if (handle.includes('s')) height = Math.min(Math.max(start.height + dy, MIN_SIDE), 1 - start.y)
+  if (handle.includes('s')) height = Math.min(Math.max(start.height + dy, min), 1 - start.y)
   return lock ? lockAspect(start, handle, width, height) : { x, y, width, height }
 }
 
