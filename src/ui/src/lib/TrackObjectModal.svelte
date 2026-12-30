@@ -62,8 +62,9 @@
   // The run whose progress the bar shows; aborting it cancels the tracking.
   let tracking = $state<AbortController | null>(null)
   const working = $derived(tracking !== null)
-  // What the result on screen followed, to draw over it.
+  // What the result on screen followed, and the outlines it was cut with.
   let followed = $state<api.Track | null>(null)
+  let drawn = $state<api.TrackSeed[]>([])
   // The result plays by itself until the user pauses it.
   let autoplay = true
   let error = $state('')
@@ -78,7 +79,7 @@
   const here = $derived(current !== null && Math.abs(current.t - time) < 0.03)
   const selected = $derived(here && current && current.outline.length ? current.outline : [])
   const elsewhere = $derived(current !== null && current.outline.length > 0 && !here)
-  const overlay = $derived(cutout && followed ? outlineAt(seeds, followed, time) : [])
+  const overlay = $derived(cutout && followed ? outlineAt(drawn, followed, time) : [])
   const clock = (t: number) => {
     const s = Math.max(0, t - start)
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`
@@ -208,6 +209,7 @@
       seeds = next
       lost = state.lost ?? []
       followed = state.track ?? null
+      drawn = state.seeds ?? next
       autoplay = true
       time = start
       cutout = state.cutout

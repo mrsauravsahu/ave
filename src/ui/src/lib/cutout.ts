@@ -11,7 +11,8 @@ export function outlineAt(seeds: TrackSeed[], track: Track, t: number): Outline 
   const index = Math.floor((t - track.start) * track.fps + 0.05)
   const box = track.boxes[Math.min(Math.max(index, 0), track.boxes.length - 1)]
   const ordered = [...seeds].sort((a, b) => a.t - b.t)
-  const seed = ordered.findLast((s) => s.t <= t + 0.5 / track.fps) ?? ordered[0]
+  // The seed whose frame is this one or the latest before it.
+  const seed = ordered.findLast((s) => Math.floor((s.t - track.start) * track.fps + 0.05) <= index) ?? ordered[0]
   if (!box || !seed?.outline) return []
   const [x, y, w, h] = box
   const carry = (v: number, from: number, size: number, to: number, toSize: number) => to + ((v - from) / size) * toSize

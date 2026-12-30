@@ -94,8 +94,11 @@ first use.
 
 Seeds are selections at a second of the source. The first is tracked backwards
 and forwards from the box around it; each later one restarts the tracker there,
-to correct it. The outline moves and scales with the tracked box; it does not
-turn or change form with the object. The stretch `start`..`end` is capped at
+to correct it. The outline moves and scales with the tracked box. On a stretch of
+up to `AVE_OUTLINE_MAX_SECONDS` (default 10, 0 for never) the selection model then
+looks at every `AVE_OUTLINE_EVERY`th frame (default 5, 1 for every frame) and
+moves the outline's edge onto what it sees there; the job returns those outlines
+as more `seeds`. That is slow on a CPU: about 4 s a frame on four cores. The stretch `start`..`end` is capped at
 `AVE_TRACK_MAX_SECONDS`. Unset, it is 300 s on a machine with 8 or more cores
 and 16 GB or more of memory, and 30 s otherwise. Jobs are held in memory and run
 one at a time; what a finished job tracked is a file in the project's

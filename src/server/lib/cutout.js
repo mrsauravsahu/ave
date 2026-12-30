@@ -49,7 +49,7 @@ export function boxAt(track, t) {
  */
 export function outlineAt(seeds, t, box) {
   const ordered = [...seeds].sort((a, b) => a.t - b.t)
-  const seed = ordered.findLast((s) => s.t <= t) ?? ordered[0]
+  const seed = ordered.findLast((s) => s.t <= t + 0.001) ?? ordered[0]
   if (!seed?.outline) return []
   const [x, y, w, h] = box
   // Where a point of the seed's box lands: not pushed outwards, so the edge of

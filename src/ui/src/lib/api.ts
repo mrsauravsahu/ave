@@ -851,6 +851,8 @@ export interface TrackJob {
   progress: number
   /** The saved cutout's id, once done. */
   cutout?: string
+  /** The outlines it was cut with, once done: the selections, and on a short clip more from its frames. */
+  seeds?: TrackSeed[]
   /** Stretches the tracker knows it lost, in source seconds. */
   lost?: [number, number][]
   /** The boxes followed, once done. */

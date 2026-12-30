@@ -719,6 +719,19 @@ writes `.assets/fonts/.fonts.conf` and `meltFontEnv` sets `FONTCONFIG_FILE`,
 `PANGOCAIRO_BACKEND=fc`, `MLT_REPOSITORY_DENY=libmltqt6`. Rule: nothing outside
 the repo is written to make a font work.
 
+## 4.34 Tracking and outlining run on the GPU (P2) [new]
+- **Ask:** object outlining and tracking use the graphics hardware where the
+  server has it, such as a 1070 Ti or a Mac's Neural Engine. (Saurav, 2026-12-30)
+- **Problem:** the selection model runs through OpenCV on the CPU, about 4 s a
+  frame on four cores, so outlining a 30 s clip frame by frame takes about an hour.
+- **Done when:**
+  - the server uses CUDA or Core ML when it finds it, and the CPU otherwise;
+  - the same outlines come out, and the time per frame is measured on both;
+  - the container image and the capabilities API (10.9) say what a server has.
+- **Approach to evaluate:** ONNX Runtime with its CUDA and Core ML providers for
+  the same EfficientSAM model; SAM 2.1, which carries a mask from frame to frame,
+  if outlines made one frame at a time flicker.
+
 ## 5.1 Subtitles from library clips burn into renders (P1) [R5] -- DONE
 - **Problem:** projects built from library clips get `<name>.srt`; page and
   editor read it, the Melt render only reads `<name>.subtitle.srt`. (checked)

@@ -81,7 +81,7 @@ def read_frame(path, time):
     return np.frombuffer(raw, np.uint8, width * height * 3).reshape(height, width, 3)
 
 
-def segment(picture, points, labels):
+def segment(picture, points, labels, net=None):
     """The model's candidate masks for the prompt, best first, as (score, mask)."""
     height, width = picture.shape[:2]
     image = cv2.resize(cv2.cvtColor(picture, cv2.COLOR_BGR2RGB), (MODEL_SIDE, MODEL_SIDE))
@@ -90,7 +90,7 @@ def segment(picture, points, labels):
     for i, ((x, y), label) in enumerate(zip(points, labels)):
         coords[0, 0, i] = (x * MODEL_SIDE / width, y * MODEL_SIDE / height)
         kinds[0, 0, i] = label
-    net = cv2.dnn.readNet(model_path())
+    net = net or cv2.dnn.readNet(model_path())
     net.setInput(cv2.dnn.blobFromImage(image.astype(np.float32) / 255.0), "batched_images")
     net.setInput(coords, "batched_point_coords")
     net.setInput(kinds, "batched_point_labels")

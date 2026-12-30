@@ -1,5 +1,5 @@
-// "Track object" jobs: follow what was selected through the stretch and keep the
-// result as a cutout. One runs at a time, since tracking uses every core. Jobs
+// "Track object" jobs: follow what was selected through the stretch, on a short
+// one outline it again as it goes, and keep the result as a cutout. One runs at a time, since tracking uses every core. Jobs
 // live in memory; a finished cutout is a file in the project, so a restart loses
 // nothing made.
 
@@ -8,7 +8,8 @@ import path from 'node:path'
 import { lostStretches, saveCutout } from './cutout.js'
 import { logger, since } from './log.js'
 import { projectPath } from './pipeline.js'
-import { trackArea } from './tracking.js'
+import { outlineEvery, outlineMaxSeconds } from './track-request.js'
+import { reoutline, trackArea } from './tracking.js'
 
 const log = logger('tracks')
 
@@ -16,13 +17,14 @@ const jobs = new Map()
 let tail = Promise.resolve()
 
 /** What a job looks like from outside. */
-const view = ({ id, state, progress, cutout, lost, track, error }) => ({
+const view = ({ id, state, progress, cutout, lost, track, seeds, error }) => ({
   id,
   state,
   progress,
   cutout,
   lost,
   track,
+  seeds,
   error,
 })
 
@@ -53,13 +55,23 @@ async function run(job, request) {
   const t0 = performance.now()
   job.state = 'running'
   try {
-    const track = await trackArea(path.join(projDir, 'public', request.source), request, {
-      signal,
-      onProgress: (p) => (job.progress = p),
-    })
-    const cutout = saveCutout(projDir, { source: request.source, seeds: request.seeds, track })
-    // The boxes go back too, so the editor can show what was followed.
-    Object.assign(job, { state: 'done', progress: 1, cutout, lost: lostStretches(track), track })
+    const input = path.join(projDir, 'public', request.source)
+    // Outlining frames takes far longer than tracking: most of the bar, when it happens.
+    const again = request.end - request.start <= outlineMaxSeconds() + 0.02
+    const share = again ? 0.1 : 1
+    const track = await trackArea(input, request, { signal, onProgress: (p) => (job.progress = p * share) })
+    let { seeds } = request
+    if (again) {
+      const found = await reoutline(
+        input,
+        { track, seeds, end: request.end, every: outlineEvery() },
+        { signal, onProgress: (p) => (job.progress = share + p * (0.99 - share)) },
+      )
+      seeds = [...seeds, ...found].sort((a, b) => a.t - b.t)
+    }
+    const cutout = saveCutout(projDir, { source: request.source, seeds, track })
+    // The boxes and outlines go back too, so the editor can show what was followed.
+    Object.assign(job, { state: 'done', progress: 1, cutout, lost: lostStretches(track), track, seeds })
     log.info({ project: job.project }, `${job.project}: tracked an object in ${request.source} in ${since(t0)}ms`)
   } catch (e) {
     if (signal.aborted) return
