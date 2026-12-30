@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { HANDLES, boxBetween, dragBox, type Box, type Handle } from '$lib/crop-box'
+  import { boxBetween, dragBox, type Box, type Handle } from '$lib/crop-box'
 
   /**
    * The red outline around what is to be tracked, over a frame. Drag on the
@@ -53,11 +53,16 @@
     target.addEventListener('pointercancel', up)
   }
 
-  function dot(h: Exclude<Handle, 'move'>) {
-    const top = h.includes('n') ? '0%' : h.includes('s') ? '100%' : '50%'
-    const left = h.includes('w') ? '0%' : h.includes('e') ? '100%' : '50%'
-    const cursor = { n: 'ns', s: 'ns', e: 'ew', w: 'ew', ne: 'nesw', sw: 'nesw', nw: 'nwse', se: 'nwse' }[h]
-    return `top:${top};left:${left};cursor:${cursor}-resize`
+  // Corners only, set just outside the outline: what is selected is often small,
+  // and dots on it would hide it.
+  const CORNERS = ['nw', 'ne', 'se', 'sw'] as const
+  const OUT = 9
+
+  function dot(h: (typeof CORNERS)[number]) {
+    const [y, x] = [h[0] === 'n', h[1] === 'w']
+    const shift = (before: boolean) => `calc(-50% ${before ? '-' : '+'} ${OUT}px)`
+    const cursor = h === 'ne' || h === 'sw' ? 'nesw' : 'nwse'
+    return `top:${y ? 0 : 100}%;left:${x ? 0 : 100}%;translate:${shift(x)} ${shift(y)};cursor:${cursor}-resize`
   }
 </script>
 
@@ -81,10 +86,10 @@
   >
     <div class="pointer-events-none absolute inset-0 border-[3px] border-red-500 {round ? 'rounded-[50%]' : ''}"></div>
     {#if !locked}
-      {#each HANDLES as h (h)}
+      {#each CORNERS as h (h)}
         <!-- A wider target than the dot, for a thumb. -->
         <div
-          class="absolute flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
+          class="absolute flex size-7 items-center justify-center"
           style={dot(h)}
           onpointerdown={(e) => start(e, h)}
           role="slider"
