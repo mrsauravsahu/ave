@@ -112,7 +112,8 @@
 		     bottom of this box, so it stays above the tab bar however tall that is. -->
 		<div class="relative flex min-h-0 flex-1 flex-col">
 			<div class="min-h-0 flex-1 overflow-y-auto">
-				<main class="mx-auto w-full max-w-[75rem] px-4 py-4 sm:px-6 lg:px-8 2xl:max-w-[96rem]">
+				<!-- The connect screen centres itself in the whole height; other pages start at the top. -->
+				<main class="mx-auto w-full max-w-[75rem] px-4 py-4 sm:px-6 lg:px-8 2xl:max-w-[96rem] {!isSettings && unreachable ? 'flex min-h-full flex-col' : ''}">
 					{#if isSettings}
 						{@render children()}
 					{:else if connecting}

@@ -2,7 +2,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Spinner } from '$lib/components/ui/spinner';
-	import EmptyState from '$lib/EmptyState.svelte';
 	import Server from '@lucide/svelte/icons/server';
 	import ServerOff from '@lucide/svelte/icons/server-off';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
@@ -77,9 +76,16 @@
 	}
 </script>
 
-<section class="mx-auto mt-4 flex max-w-md flex-col gap-4">
-	<EmptyState icon={lost ? ServerOff : Server} title={lost ? 'Can’t reach your ave server' : 'Connect your ave server'}>
-		{#snippet description()}
+<!-- One column, controls as wide as the screen: on a phone this is the whole app. -->
+<section class="mx-auto my-auto flex w-full max-w-sm flex-col items-center gap-4 py-4 text-center">
+	<span class="grid size-12 place-items-center rounded-xl bg-muted" aria-hidden="true">
+		{#if lost}<ServerOff size={22} />{:else}<Server size={22} />{/if}
+	</span>
+	<div class="flex flex-col gap-2">
+		<h2 class="text-lg font-semibold tracking-tight">
+			{lost ? 'Can’t reach your ave server' : 'Connect your ave server'}
+		</h2>
+		<p class="text-sm/relaxed text-balance text-muted-foreground">
 			{#if lost}
 				No answer from <span class="font-mono break-all">{lost.url}</span>. Check that it is running and
 				that this device can reach it.
@@ -87,15 +93,14 @@
 				ave runs on your own computer, and this app is its screen. Start the server on a Mac, Linux box
 				or Raspberry Pi, then enter its address.
 			{/if}
-		{/snippet}
-		<Button variant="link" href={SETUP_URL} target="_blank" rel="noreferrer">How to set up a server</Button>
-	</EmptyState>
+		</p>
+	</div>
 
-	<form class="flex items-end gap-2" onsubmit={connect}>
-		<label class="flex w-full flex-col gap-1">
+	<form class="flex w-full flex-col gap-2" onsubmit={connect}>
+		<label class="flex flex-col gap-1 text-left">
 			<span class="text-xs">Server address</span>
 			<Input
-				class="w-full font-mono"
+				class="h-11 w-full font-mono"
 				type="text"
 				inputmode="url"
 				autocapitalize="none"
@@ -104,7 +109,7 @@
 				bind:value={input}
 			/>
 		</label>
-		<Button type="submit" disabled={!!busy}>
+		<Button type="submit" class="h-11 w-full" disabled={!!busy}>
 			{#if busy === 'connect'}<Spinner class="size-3.5" />{/if}
 			Connect
 		</Button>
@@ -114,13 +119,15 @@
 		<p class="text-xs text-destructive" role="alert">{error}</p>
 	{/if}
 
-	<div class="flex flex-wrap justify-center gap-2">
-		{#if current}
-			<Button variant="outline" onclick={retry} disabled={!!busy}>
-				{#if busy === 'retry'}<Spinner class="size-3.5" />{:else}<RotateCw size={14} />{/if}
-				Try again
-			</Button>
-		{/if}
-		<Button variant="ghost" href="/settings">Saved servers in Settings</Button>
+	{#if current}
+		<Button variant="outline" class="h-11 w-full" onclick={retry} disabled={!!busy}>
+			{#if busy === 'retry'}<Spinner class="size-3.5" />{:else}<RotateCw size={14} />{/if}
+			Try again
+		</Button>
+	{/if}
+
+	<div class="flex flex-col items-center">
+		<Button variant="link" href={SETUP_URL} target="_blank" rel="noreferrer">How to set up a server</Button>
+		<Button variant="link" href="/settings">Saved servers in Settings</Button>
 	</div>
 </section>
