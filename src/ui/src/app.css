@@ -63,14 +63,23 @@
   --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
-/* An installed iPhone app with a translucent status bar is told its viewport is
-   shorter than the screen by the status bar, which leaves an empty band under a
-   full-height screen. Give that much back, never past the screen: where the
-   viewport is right, or the inset is 0, this is plain 100%. */
+/* iOS can start an installed app with a viewport one status bar short of the
+   screen, which leaves an empty band under it. A document as tall as the screen
+   gets the full viewport, so make the page tall, never the app shell: iOS stops
+   drawing at the short edge and cuts the tab bar off. The min() keeps it from
+   overshooting where the top inset is 0. */
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone) and (orientation: portrait) {
-    .app-screen {
-      height: min(100vh, calc(100% + env(safe-area-inset-top)));
+    html {
+      min-height: min(100lvh, calc(100% + env(safe-area-inset-top)));
+    }
+
+    /* A page that hides its overflow is not counted as taller than the viewport.
+       The app shell is fixed, so it stays put all the same. */
+    html,
+    body {
+      overflow: visible;
+      overscroll-behavior: none;
     }
   }
 

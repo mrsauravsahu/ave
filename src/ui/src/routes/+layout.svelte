@@ -61,7 +61,7 @@
 	);
 </script>
 
-<div class="app-screen fixed inset-0 flex flex-col overflow-hidden bg-background">
+<div class="fixed inset-0 flex flex-col overflow-hidden bg-background">
 	<!-- App bar — wordmark left, back arrow when nested. On a wide screen the
 	     Clips/Projects links live up here, the traditional place; a phone keeps
 	     the tab bar at the bottom, where a thumb can reach it.
