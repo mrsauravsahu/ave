@@ -2228,10 +2228,10 @@
     </div>
   </div>
 
+  {#if pickingGallery}
+    <GalleryPicker confirmLabel="Add" onpick={addFromGallery} onclose={() => (pickingGallery = false)} />
+  {/if}
   {#if croppingVideo}
-    {#if pickingGallery}
-      <GalleryPicker confirmLabel="Add" onpick={addFromGallery} onclose={() => (pickingGallery = false)} />
-    {/if}
     <SourceCropModal
       project={name}
       file={croppingVideo.name}
