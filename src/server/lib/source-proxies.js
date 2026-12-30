@@ -193,16 +193,27 @@ function stateOf(project, out) {
   return { state: 'none' }
 }
 
+function enqueue(project, file) {
+  const out = proxyFor(project, file)
+  failures.delete(out)
+  queue.push({ project, file, out, progress: 0, proc: null, stopped: false })
+}
+
 /** Queue a proxy for every source that has none. Safe to ask twice. */
 export function startProxies(project) {
   for (const { file, state } of listProxies(project)) {
-    if (state !== 'none' && state !== 'failed') continue
-    const out = proxyFor(project, file)
-    failures.delete(out)
-    queue.push({ project, file, out, progress: 0, proc: null, stopped: false })
+    if (state === 'none' || state === 'failed') enqueue(project, file)
   }
   drain()
   return listProxies(project)
+}
+
+/** Queue one source's proxy, if it has none. */
+export function startProxy(project, file) {
+  const state = stateOf(project, proxyFor(project, file)).state
+  if (state !== 'none' && state !== 'failed') return
+  enqueue(project, file)
+  drain()
 }
 
 /** Drop the project's waiting proxies and stop the one being made. Finished ones stay. */
