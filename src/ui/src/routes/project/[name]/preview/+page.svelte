@@ -156,9 +156,9 @@
 	});
 </script>
 
-<div class="fixed inset-0 z-50 flex flex-col overflow-hidden bg-background text-foreground">
+<div class="app-screen fixed inset-0 z-50 flex flex-col overflow-hidden bg-background pb-[env(safe-area-inset-bottom)] text-foreground">
 	<!-- Header -->
-	<header class="flex shrink-0 items-center gap-2 border-b border-border bg-background px-2 py-2 sm:px-4">
+	<header class="flex shrink-0 items-center gap-2 border-b border-border bg-background px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4">
 		<Button variant="ghost" size="icon" href="/project/{name}" aria-label="Back to {name}"><ArrowLeft size={18} /></Button>
 		<h1 class="text-lg font-semibold tracking-tight">Preview</h1>
 		<span class="truncate font-mono text-[0.6875rem] text-muted-foreground">{name}</span>

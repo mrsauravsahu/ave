@@ -78,7 +78,7 @@
     <div class="fixed inset-0 z-50 bg-transparent" role="presentation" onclick={onclose}></div>
   {/if}
   <div
-    class="fixed z-60 overflow-y-auto border border-border bg-card shadow-2xl {narrow ? 'inset-x-0 bottom-0 h-[30dvh] rounded-t-2xl border-b-0 px-4 pt-1.5 pb-3' : 'rounded-xl px-6 pt-5 pb-6'}"
+    class="fixed z-60 overflow-y-auto border border-border bg-card shadow-2xl {narrow ? 'inset-x-0 bottom-0 h-[30dvh] rounded-t-2xl border-b-0 px-4 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'rounded-xl px-6 pt-5 pb-6'}"
     style={place}
     role="dialog"
     aria-label={label}

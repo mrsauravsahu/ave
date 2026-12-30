@@ -832,7 +832,7 @@
 <!-- Phone: upload as a FAB, just above the tab bar where a thumb reaches it.
      Hidden while selecting so it never covers the selection's own action. -->
 {#if !selecting}
-	<Button size="lg" class="fixed right-4 bottom-[4.5rem] z-20 gap-2 rounded-full px-5 shadow-lg md:hidden" onclick={() => fileInput?.click()} disabled={uploading} title="Upload clips">
+	<Button size="lg" class="absolute right-4 bottom-4 z-20 gap-2 rounded-full px-5 shadow-lg md:hidden" onclick={() => fileInput?.click()} disabled={uploading} title="Upload clips">
 		{#if uploading}
 			<Spinner class="size-5" /> {uploadPct}%
 		{:else}
