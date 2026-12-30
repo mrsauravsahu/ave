@@ -1,7 +1,9 @@
-# automated-video-editing
+# ave
 
-Turns long D-Log motorcycle footage into short vertical videos: ingest the card,
-transcribe it, cut on the transcript in a phone-first editor, render with melt.
+Automated video editing: turns long footage into short vertical videos. Ingest
+the card, transcribe it, cut on the transcript in a phone-first editor, render
+with melt. For vlogs, tutorials, talks, travel, rides, or anything else you
+record long and publish short.
 
 **ave is self-hosted.** You run the server on your own hardware (a Mac, a Linux box,
 a Raspberry Pi) and open it from your own devices; your footage stays there, and
@@ -15,7 +17,15 @@ over REST.
 
 ## Running
 
-Two processes, two terminals:
+Install once, from the repo root:
+
+```bash
+npm --prefix src/server ci
+npm --prefix src/ui ci
+npm --prefix src/genai-editor ci   # only for the AI features
+```
+
+Then two processes, two terminals:
 
 ```bash
 npm --prefix src/server run dev   # API — http://localhost:3000 (node --watch)
@@ -26,6 +36,11 @@ Open the **UI** port; Vite proxies `/api` to 3000. Both bind every interface, so
 a phone on the same network reaches `http://<lan-ip>:5173`
 (`ipconfig getifaddr en0`). For the installable PWA, the server registry and the
 rest, see [docs/non-functional/maintainability/dev-notes.md](docs/non-functional/maintainability/dev-notes.md).
+
+The app shows a connect screen until a server answers; enter the server's
+address there. A copy of the app served over HTTPS can only reach a server that
+has an HTTPS address (`tailscale serve` gives one). Over plain HTTP, run
+`npm run build:ui` and open the server's own address instead.
 
 ## Timeline behavior
 
@@ -59,7 +74,7 @@ ave ships no LUT files. Install a pack by cloning it from GitHub into `.assets/l
 git ignores; its `.cube` files show up in the editor's grade picker, no restart needed:
 
 ```bash
-# the library ave is used with: DJI D-Log M looks and film stocks
+# one pack: DJI D-Log M looks and film stocks
 # (-c: its submodule has an SSH address, and this fetches it over HTTPS)
 git -c url."https://github.com/".insteadOf="git@github.com:" \
   clone --recurse-submodules https://github.com/mrsauravsahu/withsahu-editing.git .assets/luts
@@ -74,7 +89,7 @@ Clone the first one before adding packs: it needs `.assets/luts/` to be empty.
 
 ## Ingest
 
-The ingestion drop dir is `AVE_MEDIA_INGESTION_DIR` (see `.env.example`).
+The ingestion drop dir is `AVE_MEDIA_INGESTION_DIR` (see `example.envrc`).
 
 ## Layout
 

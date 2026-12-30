@@ -8,7 +8,7 @@ markmap:
 
 # [ave](../README.md)
 
-Long D-Log motorcycle footage to short vertical videos. `TODO:` = not fully implemented yet (open backlog story); open items sit last in each group
+Long footage to short vertical videos. `TODO:` = not fully implemented yet (open backlog story); open items sit last in each group
 
 ## Functional
 
