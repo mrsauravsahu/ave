@@ -56,7 +56,7 @@
 	);
 </script>
 
-<div class="fixed inset-0 flex flex-col overflow-hidden bg-background">
+<div class="app-screen fixed inset-0 flex flex-col overflow-hidden bg-background">
 	<!-- App bar — wordmark left, back arrow when nested. On a wide screen the
 	     Clips/Projects links live up here, the traditional place; a phone keeps
 	     the tab bar at the bottom, where a thumb can reach it.
@@ -113,11 +113,15 @@
 			{@render children()}
 		</div>
 	{:else}
-		<div class="flex-1 overflow-y-auto">
-			<main class="mx-auto w-full max-w-[75rem] px-4 py-4 sm:px-6 lg:px-8 2xl:max-w-[96rem]">
-				{#if hasServer && !isSettings && aiEnabled()}<AccountDescriptionAsk />{/if}
-				{@render children()}
-			</main>
+		<!-- relative, around the scroller: a page's floating button sits against the
+		     bottom of this box, so it stays above the tab bar however tall that is. -->
+		<div class="relative flex min-h-0 flex-1 flex-col">
+			<div class="min-h-0 flex-1 overflow-y-auto">
+				<main class="mx-auto w-full max-w-[75rem] px-4 py-4 sm:px-6 lg:px-8 2xl:max-w-[96rem]">
+					{#if hasServer && !isSettings && aiEnabled()}<AccountDescriptionAsk />{/if}
+					{@render children()}
+				</main>
+			</div>
 		</div>
 	{/if}
 

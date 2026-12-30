@@ -63,6 +63,28 @@
   --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
+/* An installed iPhone app with a translucent status bar is told its viewport is
+   shorter than the screen by the status bar, which leaves an empty band under a
+   full-height screen. Give that much back, never past the screen: where the
+   viewport is right, or the inset is 0, this is plain 100%. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) and (orientation: portrait) {
+    .app-screen {
+      height: min(100vh, calc(100% + env(safe-area-inset-top)));
+    }
+  }
+
+  /* iOS zooms the page into any field with text under 16px when it takes focus,
+     and leaves it zoomed. */
+  @media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

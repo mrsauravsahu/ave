@@ -6336,7 +6336,7 @@
 	{#if toolsDockOpen && isNarrow}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="fixed inset-0 z-50 bg-black/60" role="presentation" onclick={() => toolsDockOpen = false}></div>
-		<div class="fixed inset-x-0 bottom-0 z-60 max-h-[80dvh] overflow-y-auto rounded-t-xl border-t border-border bg-card px-3.5 pt-1.5 pb-3.5 shadow-2xl" role="dialog" aria-label="Tools" use:swipeDismiss={{ onclose: () => (toolsDockOpen = false) }}>
+		<div class="fixed inset-x-0 bottom-0 z-60 max-h-[80dvh] overflow-y-auto rounded-t-xl border-t border-border bg-card px-3.5 pt-1.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-2xl" role="dialog" aria-label="Tools" use:swipeDismiss={{ onclose: () => (toolsDockOpen = false) }}>
 			<div class="mx-auto my-1 h-1 w-10 rounded-full bg-foreground/20"></div>
 			<div class="flex items-center gap-2 flex-wrap">
 				{@render toolsBody(false)}
@@ -6416,7 +6416,7 @@
 	{#if optionsOpen}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="fixed inset-0 z-50 bg-black/50" role="presentation" onclick={() => optionsOpen = false}></div>
-		<div class="fixed inset-x-2 bottom-2 z-60 max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card px-3.5 pt-2 pb-3 shadow-2xl md:inset-x-auto md:left-auto md:right-4 md:top-12 md:bottom-auto md:w-80 md:rounded-xl" role="dialog" aria-label="Edit settings"
+		<div class="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-60 max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-card px-3.5 pt-2 pb-3 shadow-2xl md:inset-x-auto md:left-auto md:right-4 md:top-12 md:bottom-auto md:w-80 md:rounded-xl" role="dialog" aria-label="Edit settings"
 			use:swipeDismiss={{ onclose: () => (optionsOpen = false), enabled: window.matchMedia('(max-width: 767px)').matches }}
 			onkeydown={(e) => { if (e.key === 'Escape') optionsOpen = false; }}>
 			<div class="mx-auto my-1 h-1 w-10 rounded-full bg-foreground/20 md:hidden"></div>
@@ -7815,7 +7815,7 @@
 
 	<!-- Save as modal (new edit or unnamed overwrite) -->
 	{#if layerMoveMsg}
-		<div class="fixed bottom-4 left-1/2 z-50 -translate-x-1/2" role="status">
+		<div class="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2" role="status">
 			<div class="rounded-lg border border-warning/40 bg-card px-3 py-2 text-xs text-warning shadow-lg">{layerMoveMsg}</div>
 		</div>
 	{/if}
