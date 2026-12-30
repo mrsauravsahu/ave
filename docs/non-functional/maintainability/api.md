@@ -75,6 +75,27 @@ A text overlay may also set `font`, `fontWeight`, `color` (`"#ffd21f"`) and
 `background` (`"#000000"` with `backgroundOpacity`, or `null` for no box). `outline` (px at preview scale, default 3; 0 for none) for thin type over a bright picture.
 `videoVolume` scales only the footage's own sound; `audioClips` (music) keep their level.
 
+## Tracked blur
+
+Blurs a moving area into a copy of a video. A clip then plays the copy instead of
+its source, so crops, speed, grade and render work on it as on any other video.
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/api/projects/:name/tracks` | `{ source, start, end, seeds: [{ t, x, y, w, h }], blur?, shape? }` — starts a job, `202 { id, state, progress }` |
+| GET | `/api/projects/:name/tracks/:id` | `{ id, state: queued\|running\|done\|failed, progress, file?, lost?, error? }` |
+| DELETE | `/api/projects/:name/tracks/:id` | Cancels the job |
+
+`seeds` are boxes in fractions of the upright picture, at a second of the source.
+The first is tracked backwards and forwards; each later one restarts the tracker
+there, to correct it. `blur` is 1 to 100 (default 30), `shape` is `rect` or
+`ellipse`. The stretch `start`..`end` is capped at `AVE_TRACK_MAX_SECONDS`
+(default 30). `file` is the copy in `public/`, `<name>.tracked-<hash>.mp4`, which
+new drafts leave out. Jobs are held in memory and run one at a time.
+
+`lost` lists the stretches the tracker knows it lost, where the blur stays where it
+last was. It does not always know: watch the whole stretch before publishing.
+
 ## Ingest
 
 The distributed pipeline's drop dir and library, surfaced through the same server as

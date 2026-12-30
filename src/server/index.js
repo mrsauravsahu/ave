@@ -19,6 +19,7 @@ import projectChatsRouter from './routes/project-chats.js'
 import chatsRouter from './routes/chats.js'
 import deviceRouter from './routes/device.js'
 import reelQueueRouter from './routes/reels.js'
+import tracksRouter from './routes/tracks.js'
 import extrasRouter from './routes/extras.js'
 import { startReelQueue } from './lib/reel-jobs.js'
 // clip-categories: content categories per library clip, and their background queue
@@ -88,6 +89,7 @@ app.use('/api/projects/:name', wordCutsRouter)
 app.use('/api/projects/:name', referenceRouter)
 app.use('/api/projects/:name', genaiRouter)
 app.use('/api/projects/:name/renderers', renderersRouter)
+app.use('/api/projects/:name/tracks', tracksRouter)
 app.use('/api/projects/:name/text-presets', textPresetsRouter)
 app.use('/api/projects/:name/chats', requireAi, projectChatsRouter)
 app.use('/api/fonts', fontsRouter)

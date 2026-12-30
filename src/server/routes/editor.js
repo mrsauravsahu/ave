@@ -13,6 +13,7 @@ import { HDR_SATURATION, hasHdrTransfer } from '../lib/hdr-preview.js'
 import { hlgLutPath } from '../lib/hlg-lut.js'
 import { FULL_PICTURE, pictureWindow, zoomOf, zoomTag } from '../lib/clip-zoom.js'
 import { projectPath, runRender, isRunning, orderedVideos } from '../lib/pipeline.js'
+import { isTrackedCopy } from '../lib/tracked-blur.js'
 import { normaliseBackground, normaliseShadow } from '../lib/text-presets.js'
 import { clipFiltersMlt, clipFiltersCrop } from '../lib/clip-filters.js'
 import { resolveGrade } from '../lib/grade.js'
@@ -1207,7 +1208,7 @@ function ensureClips(name) {
   if (!existsSync(publicDir)) return state
 
   const sourceFiles = readdirSync(publicDir)
-    .filter((f) => /\.(mp4|mov|avi|mkv|webm)$/i.test(f))
+    .filter((f) => /\.(mp4|mov|avi|mkv|webm)$/i.test(f) && !isTrackedCopy(f))
     .sort()
 
   state.clips = sourceFiles.map((source, i) => {
@@ -1243,6 +1244,7 @@ function sourcesTimeline(name, ave) {
     }
   }
   const clips = orderedVideos(projDir, ave)
+    .filter((source) => !isTrackedCopy(source))
     .map((source, i) => ({ id: `clip-${i}`, source, inTime: 0, outTime: durationOf(source) }))
     .filter((c) => c.outTime > 0)
   const total = clips.reduce((s, c) => s + c.outTime, 0)
@@ -1374,7 +1376,7 @@ router.post('/editor/new', (req, res) => {
   if (unsaved && !req.body?.save && !req.body?.discard) return res.json({ unsaved: true })
 
   const footage = footageOf(
-    orderedVideos(projDir, ave),
+    orderedVideos(projDir, ave).filter((f) => !isTrackedCopy(f)),
     listExtras(EXTRAS_DIR).map((e) => e.file),
   )
   const fresh = freshDraft(draft, footage, durationOf)
