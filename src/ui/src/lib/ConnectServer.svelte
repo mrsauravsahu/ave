@@ -9,7 +9,6 @@
     servers,
     activeServer,
     addServer,
-    blockedAsInsecure,
     connectServer,
     normalizeUrl,
     removeServer,
@@ -37,10 +36,6 @@
     const url = normalizeUrl(input)
     if (!url) {
       error = 'Enter your server’s address.'
-      return
-    }
-    if (blockedAsInsecure(url)) {
-      error = `This page is on HTTPS, so the browser blocks a plain http:// server. Open ${url} in the browser instead, or give the server an HTTPS address (tailscale serve does this).`
       return
     }
     const known = servers.some((s) => s.url === url)

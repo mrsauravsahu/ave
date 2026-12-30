@@ -38,9 +38,9 @@ a phone on the same network reaches `http://<lan-ip>:5173`
 rest, see [docs/non-functional/maintainability/dev-notes.md](docs/non-functional/maintainability/dev-notes.md).
 
 The app shows a connect screen until a server answers; enter the server's
-address there. A copy of the app served over HTTPS can only reach a server that
-has an HTTPS address (`tailscale serve` gives one). Over plain HTTP, run
-`npm run build:ui` and open the server's own address instead.
+address there. It can be an `http://` address, including when the app itself is
+served over HTTPS. To have the server serve the app too, run `npm run build:ui`
+and open the server's own address.
 
 ## Timeline behavior
 
