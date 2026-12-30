@@ -1,1 +1,1 @@
-export { default as ColorInput } from './color-input.svelte';
+export { default as ColorInput } from './color-input.svelte'

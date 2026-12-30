@@ -1,1 +1,1 @@
-export { default as Range } from './range.svelte';
+export { default as Range } from './range.svelte'

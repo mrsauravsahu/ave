@@ -1,4 +1,4 @@
-import { accounts } from '$lib/accounts.svelte';
+import { accounts } from '$lib/accounts.svelte'
 
 /**
  * Project directory names follow `yyyy-mm-dd-<account>-<title>`, e.g.
@@ -16,31 +16,31 @@ import { accounts } from '$lib/accounts.svelte';
  */
 
 export interface ParsedProjectName {
-	/** `yyyy-mm-dd`, or '' when the name carries no date prefix. */
-	date: string;
-	/** Known account handle, or '' when absent or unrecognised. */
-	account: string;
-	/** Everything after date and account, dashes kept. Never ''. */
-	title: string;
-	/** False when the name is missing a date or a known account. */
-	conforms: boolean;
+  /** `yyyy-mm-dd`, or '' when the name carries no date prefix. */
+  date: string
+  /** Known account handle, or '' when absent or unrecognised. */
+  account: string
+  /** Everything after date and account, dashes kept. Never ''. */
+  title: string
+  /** False when the name is missing a date or a known account. */
+  conforms: boolean
 }
 
-const DATE = /^(\d{4}-\d{2}-\d{2})-(.*)$/;
+const DATE = /^(\d{4}-\d{2}-\d{2})-(.*)$/
 
 export function parseProjectName(name: string): ParsedProjectName {
-	const m = DATE.exec(name);
-	if (!m) return { date: '', account: '', title: name, conforms: false };
+  const m = DATE.exec(name)
+  if (!m) return { date: '', account: '', title: name, conforms: false }
 
-	const [, date, rest] = m;
-	// A leading dash is the empty-account form (`2025-11-16--riderx-event`).
-	const account = accounts.all.find((a) => rest.toLowerCase().startsWith(a + '-')) ?? '';
-	const title = (account ? rest.slice(account.length + 1) : rest).replace(/^-+/, '');
+  const [, date, rest] = m
+  // A leading dash is the empty-account form (`2025-11-16--riderx-event`).
+  const account = accounts.all.find((a) => rest.toLowerCase().startsWith(a + '-')) ?? ''
+  const title = (account ? rest.slice(account.length + 1) : rest).replace(/^-+/, '')
 
-	return { date, account, title: title || rest || name, conforms: Boolean(account && title) };
+  return { date, account, title: title || rest || name, conforms: Boolean(account && title) }
 }
 
 /** Title with dashes turned into spaces, for headings. */
 export function projectTitle(name: string): string {
-	return parseProjectName(name).title.replace(/-/g, ' ');
+  return parseProjectName(name).title.replace(/-/g, ' ')
 }

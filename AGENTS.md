@@ -8,6 +8,8 @@ Rules for anyone changing ave, people and AI agents alike.
 - **KISS**: pick the simplest solution that works and that a person can follow.
 - **SRP**: give each module, component and function one responsibility, with one
   reason to change.
+- **Style**: no semicolons, 2 spaces. `npm run lint` checks it and `npm run format`
+  fixes it.
 
 ## Process and agents
 
