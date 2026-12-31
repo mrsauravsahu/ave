@@ -51,6 +51,7 @@ export const TIMELINE_KEYS = [
   'shapes',
   'hiddenTracks',
   'layerNames',
+  'layerGrades',
   'renderIn',
   'renderOut',
 ]

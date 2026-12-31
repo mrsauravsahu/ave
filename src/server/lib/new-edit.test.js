@@ -27,6 +27,7 @@ test('an empty draft, the untouched sources and a saved edit have nothing to sav
 test('a cut, a text or a change since the save is unsaved', () => {
   assert.equal(draftUnsaved({ clips: cut }, [], len), true)
   assert.equal(draftUnsaved({ clips: seed, textOverlays: [{ id: 't' }] }, [], len), true)
+  assert.equal(draftUnsaved({ clips: seed, layerGrades: { 0: [{ type: 'color', tint: 5 }] } }, [], len), true)
   assert.equal(draftUnsaved({ clips: cut, layerNames: { 'video:0': 'x' } }, [{ state: { clips: cut } }], len), true)
 })
 

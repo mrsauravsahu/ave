@@ -17,6 +17,7 @@ import { bakeCutout, readCutout } from '../lib/cutout.js'
 import { normaliseBackground, normaliseShadow } from '../lib/text-presets.js'
 import { clipEffects, clipFiltersMlt, clipFiltersCrop } from '../lib/clip-filters.js'
 import { resolveGrade } from '../lib/grade.js'
+import { withLayerGrade } from '../lib/layer-grade.js'
 import {
   sourceCropOf,
   sourceCropPixels,
@@ -1844,8 +1845,10 @@ async function renderEdit(req, res) {
   const ave = readAve(name)
   const draft = !bodyState && ave.edits.length ? ensureClips(name) : null
   const timeline = bodyState ?? (draft?.clips.length ? draft : sourcesTimeline(name, ave))
-  // From here on a reference is the layer clips it stands for.
-  const ranged = applyRenderRange({ ...timeline, clips: expandReferences(timeline.clips) })
+  // A layer's grade becomes its clips' own first, so a reference shows it too. From
+  // here on a reference is the layer clips it stands for.
+  const graded = timeline.clips.map((c) => withLayerGrade(c, timeline.layerGrades))
+  const ranged = applyRenderRange({ ...timeline, clips: expandReferences(graded) })
   const state = clipPreZero(ranged.state)
   // Render quality decides the bakes as well as the final encode (see BAKE_X264).
   const quality = renderQualityOf(req.body?.quality)

@@ -120,6 +120,14 @@
   import { cutSilences } from '$lib/silences'
   import { movedKeys, replaceText } from '$lib/srt-edit'
   import type { SrtSaved } from '$lib/SrtEditor.svelte'
+  import {
+    clearClipGrades,
+    gradedClips,
+    isGrade,
+    mapLayerGrades,
+    withLayerGrade,
+    type LayerGrades,
+  } from '$lib/layer-grade'
   import { closeGaps, deleteVideoLayer, trackWithout } from '$lib/gaps'
 
   const name = $derived(page.params.name ?? '')
@@ -368,6 +376,10 @@
   let layerNames = $state<Record<string, string>>({})
   /** As saved: left out when no layer has a name. */
   const savedLayerNames = $derived(Object.keys(layerNames).length ? { ...layerNames } : undefined)
+  // Grades of whole video layers, by track. A clip with a grade of its own keeps it.
+  let layerGrades = $state<LayerGrades>({})
+  /** As saved: left out when no layer has a grade. */
+  const savedLayerGrades = $derived(Object.keys(layerGrades).length ? { ...layerGrades } : undefined)
   // The part of the timeline Melt renders. null = automatic: In follows the earliest
   // start (0 unless an overlay hangs before it), Out follows the end of the timeline.
   let renderIn = $state<number | null>(null)
@@ -1356,6 +1368,7 @@
         showSubtitles,
         hiddenTracks,
         layerNames: savedLayerNames,
+        layerGrades: savedLayerGrades,
         renderIn: renderIn ?? undefined,
         renderOut: renderOut ?? undefined,
         subtitlePos,
@@ -1396,6 +1409,7 @@
         showSubtitles,
         hiddenTracks,
         layerNames: savedLayerNames,
+        layerGrades: savedLayerGrades,
         renderIn: renderIn ?? undefined,
         renderOut: renderOut ?? undefined,
         subtitlePos,
@@ -1431,6 +1445,7 @@
     showSubtitles: boolean
     hiddenTracks: number[]
     layerNames?: Record<string, string>
+    layerGrades?: LayerGrades
     renderIn?: number
     renderOut?: number
     subtitlePos: typeof subtitlePos
@@ -1454,6 +1469,7 @@
       showSubtitles,
       hiddenTracks,
       layerNames: savedLayerNames,
+      layerGrades: savedLayerGrades,
       renderIn: renderIn ?? undefined,
       renderOut: renderOut ?? undefined,
       subtitlePos: { ...subtitlePos },
@@ -1478,6 +1494,7 @@
     showSubtitles = d.showSubtitles
     hiddenTracks = d.hiddenTracks ?? []
     layerNames = d.layerNames ?? {}
+    layerGrades = d.layerGrades ?? {}
     renderIn = d.renderIn ?? null
     renderOut = d.renderOut ?? null
     subtitlePos = d.subtitlePos
@@ -2779,9 +2796,10 @@
   }
 
   // The cube the preview should show. It follows the playhead: the grade of the
-  // clip under it, as the render will apply it ($lib/grade).
+  // clip under it, or of its layer, as the render will apply it ($lib/grade).
   // A string, so a patch to the clip that leaves its grade alone rebuilds nothing.
-  const previewGradeKey = $derived(gradeKeyOf(previewClip))
+  const gradedPreviewClip = $derived(previewClip ? withLayerGrade(previewClip, layerGrades) : null)
+  const previewGradeKey = $derived(gradeKeyOf(gradedPreviewClip))
 
   // An HLG source is corrected to BT.709 by the producer before any grade
   // (docs/functional/render-and-export/rendering.md), and the browser shows the raw file instead, so the
@@ -2791,7 +2809,7 @@
   // It rides with the grade, as in the render: an ungraded HDR clip is left
   // alone there, so the preview must leave it alone too.
   const previewHdr = $derived(
-    hasGrade(previewClip) && !!previewClip?.source && (status?.hdrSources ?? []).includes(previewClip.source),
+    hasGrade(gradedPreviewClip) && !!previewClip?.source && (status?.hdrSources ?? []).includes(previewClip.source),
   )
   let hdrCube: Promise<CubeData> | null = null
   /** Parsed LUTs by id, so a dragged slider never fetches or parses one again. */
@@ -2827,7 +2845,7 @@
   $effect(() => {
     const key = previewGradeKey
     const hdr = previewHdr
-    if (!hasGrade(untrack(() => previewClip))) {
+    if (!hasGrade(untrack(() => gradedPreviewClip))) {
       gradeJob = null
       lutData = null
       lutCanvasOk = false
@@ -2865,6 +2883,7 @@
       showSubtitles,
       hiddenTracks: [...hiddenTracks],
       layerNames: savedLayerNames,
+      layerGrades: savedLayerGrades,
       renderIn: renderIn ?? undefined,
       renderOut: renderOut ?? undefined,
       subtitlePos: { ...subtitlePos },
@@ -2937,6 +2956,7 @@
     showSubtitles = toLoad.showSubtitles !== false
     hiddenTracks = toLoad.hiddenTracks ?? []
     layerNames = toLoad.layerNames ?? {}
+    layerGrades = toLoad.layerGrades ?? {}
     renderIn = toLoad.renderIn ?? null
     renderOut = toLoad.renderOut ?? null
     subtitlePos = { ...api.SUBTITLE_POS_DEFAULT, ...(toLoad.subtitlePos ?? {}) }
@@ -3125,6 +3145,7 @@
     showSubtitles = toLoad.showSubtitles !== false
     hiddenTracks = toLoad.hiddenTracks ?? []
     layerNames = toLoad.layerNames ?? {}
+    layerGrades = toLoad.layerGrades ?? {}
     renderIn = toLoad.renderIn ?? null
     renderOut = toLoad.renderOut ?? null
     subtitlePos = { ...api.SUBTITLE_POS_DEFAULT, ...(toLoad.subtitlePos ?? {}) }
@@ -3831,7 +3852,37 @@
   ] as const
   /** The slider the Adjust tab is showing. */
   let adjustKey = $state<ColorKey>('exposure')
-  const gradeTabOpen = $derived(Boolean(clipFilterMenu) && (clipTab === 'filter' || clipTab === 'adjust'))
+  /** The video layer whose grade sheet is open. */
+  let gradeTrack = $state<number | null>(null)
+  let layerGradeTab = $state<string>('filter')
+  /** The layer waiting for a yes before its clips' own grades are removed. */
+  let pendingGradeTrack = $state<number | null>(null)
+  /** What the Filter and Adjust controls show and change: a whole layer, or the selected clip. */
+  const gradeTarget = $derived(gradeTrack === null ? selectedClip : { filters: layerGrades[gradeTrack] })
+  const gradeTabOpen = $derived(
+    gradeTrack !== null || (Boolean(clipFilterMenu) && (clipTab === 'filter' || clipTab === 'adjust')),
+  )
+  // One grade sheet at a time, and none for a layer that is gone.
+  $effect(() => {
+    if (gradeTrack !== null && (clipFilterMenu || !videoTracks.includes(gradeTrack))) gradeTrack = null
+  })
+  function confirmGradeLayer(track: number) {
+    layerPanel = null
+    if (gradedClips(clips, track).length) pendingGradeTrack = track
+    else openLayerGrade(track)
+  }
+  /** Grade a whole layer. Its clips' own grades go: they would win over the layer's. */
+  function openLayerGrade(track: number) {
+    pendingGradeTrack = null
+    if (gradedClips(clips, track).length) clips = clearClipGrades(clips, track)
+    clipFilterMenu = null
+    gradeTrack = track
+    // The main track is the one whose grade the preview draws.
+    if (track === 0 && !playheadClip) {
+      const first = clips.findIndex((c) => (c.track ?? 0) === 0)
+      if (first >= 0) seekAssembled(clipOffset(first))
+    }
+  }
   // Grading needs the picture: with Filter or Adjust open, the needle goes to the
   // clip being graded if it is somewhere else.
   $effect(() => {
@@ -3839,6 +3890,7 @@
       comparing = false
       return
     }
+    if (gradeTrack !== null) return
     const id = selectedClipId
     untrack(() => {
       const idx = clips.findIndex((c) => c.id === id)
@@ -4478,7 +4530,7 @@
   }
 
   /** The LUT a clip's own filters ask for, if it has a lut filter. */
-  function clipLutOf(clip: api.EditorClip | null): string | null {
+  function clipLutOf(clip: Pick<api.EditorClip, 'filters'> | null): string | null {
     const f = clip?.filters?.find((x) => x.type === 'lut')
     return f && f.type === 'lut' ? f.lut : null
   }
@@ -4502,56 +4554,67 @@
   }
 
   /** How much of the clip's LUT is mixed in, 0..100. */
-  function clipStrengthOf(clip: api.EditorClip | null): number {
+  function clipStrengthOf(clip: Pick<api.EditorClip, 'filters'> | null): number {
     const f = clip?.filters?.find((x) => x.type === 'lut')
     return f && f.type === 'lut' ? (f.strength ?? 100) : 100
   }
 
   /** The clip's moved colour sliders, or null when none is. */
-  function clipColorOf(clip: api.EditorClip | null): ColorAdjust | null {
+  function clipColorOf(clip: Pick<api.EditorClip, 'filters'> | null): ColorAdjust | null {
     const f = clip?.filters?.find((x) => x.type === 'color')
     return f && f.type === 'color' ? normalizeColor(f) : null
   }
 
   /** Whether anything grades this clip: a filter at more than 0, or a slider. */
-  function hasGrade(clip: api.EditorClip | null): boolean {
+  function hasGrade(clip: Pick<api.EditorClip, 'filters'> | null): boolean {
     return (Boolean(clipLutOf(clip)) && clipStrengthOf(clip) > 0) || Boolean(clipColorOf(clip))
   }
 
   /** A clip's whole grade as one comparable string: [lut, strength, sliders]. */
-  function gradeKeyOf(clip: api.EditorClip | null): string {
+  function gradeKeyOf(clip: Pick<api.EditorClip, 'filters'> | null): string {
     const strength = clipStrengthOf(clip)
     return JSON.stringify([strength > 0 ? clipLutOf(clip) : null, strength, clipColorOf(clip)])
   }
 
+  /** Replace the filter or the adjustments of the layer or clip being graded; null removes them. */
+  function setGrade(type: 'lut' | 'color', next: api.ClipFilter | null) {
+    if (gradeTrack === null) return setClipFilter(type, next)
+    const { [gradeTrack]: grade = [], ...rest } = layerGrades
+    const filters = [...grade.filter((f) => f.type !== type), ...(next ? [next] : [])]
+    layerGrades = filters.length ? { ...rest, [gradeTrack]: filters } : rest
+  }
+
   function setLutStrength(value: number) {
-    const lut = clipLutOf(selectedClip)
-    if (lut) setClipFilter('lut', { type: 'lut', lut, ...(value < 100 ? { strength: value } : {}) })
+    const lut = clipLutOf(gradeTarget)
+    if (lut) setGrade('lut', { type: 'lut', lut, ...(value < 100 ? { strength: value } : {}) })
   }
 
   function setClipColor(key: ColorKey, value: number) {
-    const next = normalizeColor({ ...clipColorOf(selectedClip), [key]: value })
-    setClipFilter('color', next ? { type: 'color', ...next } : null)
+    const next = normalizeColor({ ...clipColorOf(gradeTarget), [key]: value })
+    setGrade('color', next ? { type: 'color', ...next } : null)
   }
 
   /**
-   * The selected clip's grade (or no grade) on every clip, layers included.
+   * The selected clip's grade (or no grade) on every clip, layers included. It may
+   * come from its layer; the layers' own grades go, as every clip now has this one.
    * Only the lut and color filters are touched: each clip keeps its own crop.
    * One edit, so one undo puts every clip's grade back.
    */
   function applyGradeToAll() {
     if (!selectedClip) return
-    const grade = (selectedClip.filters ?? []).filter((f) => f.type === 'lut' || f.type === 'color')
+    const grade = (gradedSelectedClip?.filters ?? []).filter(isGrade)
+    layerGrades = {}
     clips = clips.map((c) => {
       const kept = (c.filters ?? []).filter((f) => f.type !== 'lut' && f.type !== 'color')
       const filters = [...kept, ...grade.map((f) => ({ ...f }))]
       return { ...c, filters: filters.length ? filters : undefined }
     })
   }
+  const gradedSelectedClip = $derived(selectedClip ? withLayerGrade(selectedClip, layerGrades) : null)
   /** How many other clips a grade-to-all would change. */
   const gradeDiffers = $derived(
     selectedClip
-      ? clips.filter((c) => c.id !== selectedClip.id && gradeKeyOf(c) !== gradeKeyOf(selectedClip)).length
+      ? clips.filter((c) => gradeKeyOf(withLayerGrade(c, layerGrades)) !== gradeKeyOf(gradedSelectedClip)).length
       : 0,
   )
 
@@ -4790,6 +4853,7 @@
     clips = swappedClips(a, b)
     hiddenTracks = hiddenTracks.map(swapTrack(a, b))
     layerNames = mapVideoNames(swapTrack(a, b))
+    layerGrades = mapLayerGrades(layerGrades, swapTrack(a, b))
   }
 
   // The layer the clip in hand sits on, and why it cannot trade places with the
@@ -4824,7 +4888,7 @@
         k.startsWith('video:') ? [`video:${to(Number(k.slice(6)))}`, v] : [k, v],
       ),
     )
-  // A layer that is gone takes its name with it, so a later one does not inherit it.
+  // A layer that is gone takes its name and grade with it, so a later one does not inherit them.
   $effect(() => {
     const count = { video: videoTracks.length, text: textTracks.length, shape: shapeTracks.length }
     const kept = Object.entries(layerNames).filter(([k]) => {
@@ -4832,6 +4896,8 @@
       return Number(track) < (count[kind as LayerKind] ?? 0)
     })
     if (kept.length !== Object.keys(layerNames).length) layerNames = Object.fromEntries(kept)
+    if (Object.keys(layerGrades).some((t) => Number(t) >= count.video))
+      layerGrades = mapLayerGrades(layerGrades, (t) => (t < count.video ? t : null))
   })
   /** The layer whose panel (name, layer tools) is open. */
   let layerPanel = $state<{ kind: LayerKind; track: number } | null>(null)
@@ -4939,6 +5005,9 @@
     clips = plan.clips
     hiddenTracks = hiddenTracks.flatMap((t) => (t === track ? [t, t + 1] : [up(t)]))
     layerNames = { ...mapVideoNames(up), [`video:${track + 1}`]: named ? `${named} silences` : 'Silences' }
+    // The pauses keep the look of the layer they came from.
+    const grade = layerGrades[track]
+    layerGrades = { ...mapLayerGrades(layerGrades, up), ...(grade ? { [track + 1]: grade } : {}) }
     silenceTrack = null
     seekAssembled(assembledTime, { snap: false })
   }
@@ -5213,6 +5282,7 @@
     if (kind === 'video') {
       setLayers(deleteVideoLayer(clips, track))
       hiddenTracks = hiddenTracks.map(to).filter((t) => t !== null)
+      layerGrades = mapLayerGrades(layerGrades, to)
       if (!stays) videoTrackCount = Math.max(1, videoTrackCount - 1)
     } else {
       clearTimelineSelection()
@@ -6345,7 +6415,7 @@
   /** The tracked object of `base`, on a new top layer, exactly over it and at the same moment. */
   function addCutoutLayer(base: api.EditorClip, cutout: string) {
     const at = clipOffset(clips.indexOf(base))
-    const filters = base.filters?.filter((f) => f.type === 'crop' || f.type === 'lut' || f.type === 'color')
+    const filters = withLayerGrade(base, layerGrades).filters?.filter((f) => f.type === 'crop' || isGrade(f))
     const layer: api.EditorClip = {
       id: `clip-${Date.now()}-object`,
       source: base.source,
@@ -6551,6 +6621,7 @@
         showSubtitles,
         hiddenTracks,
         layerNames: savedLayerNames,
+        layerGrades: savedLayerGrades,
         renderIn: renderIn ?? undefined,
         renderOut: renderOut ?? undefined,
         subtitlePos,
@@ -6678,6 +6749,14 @@
         <Button
           variant="outline"
           class="mb-4 w-full"
+          title="One filter and one set of adjustments for every clip on this layer"
+          onclick={() => confirmGradeLayer(track)}
+        >
+          <Contrast size={14} /> Grade layer
+        </Button>
+        <Button
+          variant="outline"
+          class="mb-4 w-full"
           disabled={!!silenceBlocked(track)}
           title={silenceBlocked(track) ?? 'Move every pause on this layer to a new layer above it'}
           onclick={() => openSilences(track)}
@@ -6704,6 +6783,30 @@
           <Trash2 size={14} /> {kind === 'video' && track === 0 ? 'Delete all clips' : 'Delete layer'}
         </Button>
         <Button onclick={() => (layerPanel = null)}>Done</Button>
+      </div>
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}
+
+{#if pendingGradeTrack !== null}
+  {@const track = pendingGradeTrack}
+  {@const count = gradedClips(clips, track).length}
+  <Dialog.Root
+    open
+    onOpenChange={(open) => {
+      if (!open) pendingGradeTrack = null
+    }}
+  >
+    <Dialog.Content drawer showCloseButton={false} class="block sm:max-w-sm p-5">
+      <Dialog.Title class="mb-2 text-sm font-semibold">Grade all of {layerLabel('video', track)}?</Dialog.Title>
+      <p class="mb-4 text-xs text-muted-foreground">
+        {count === 1 ? '1 clip on this layer has its' : `${count} clips on this layer have their`} own filter or
+        adjustments. {count === 1 ? 'That' : 'Those'} will be removed so the layer's grade applies to every clip. The
+        clips, their crops and their effects stay. Undo reverts it.
+      </p>
+      <div class="flex justify-end gap-2">
+        <Button variant="ghost" onclick={() => (pendingGradeTrack = null)}>Cancel</Button>
+        <Button onclick={() => openLayerGrade(track)}>Remove and grade layer</Button>
       </div>
     </Dialog.Content>
   </Dialog.Root>
@@ -8587,6 +8690,171 @@
     </Dialog.Root>
   {/if}
 
+  <!-- Filter and Adjust, for the selected clip or a whole layer (gradeTarget). -->
+  {#snippet gradeButtons(tab: string, graded: boolean)}
+    {@const filterTab = tab === 'filter'}
+    <Button
+      variant="ghost"
+      class="h-11 text-muted-foreground"
+      disabled={filterTab ? !clipLutOf(gradeTarget) : !clipColorOf(gradeTarget)}
+      onclick={() => setGrade(filterTab ? 'lut' : 'color', null)}
+    >
+      Reset
+    </Button>
+    <button
+      type="button"
+      class="h-11 flex-1 touch-none select-none rounded-md bg-muted px-2 text-xs font-medium disabled:opacity-40"
+      data-no-swipe
+      disabled={!graded}
+      onpointerdown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        comparing = true
+      }}
+      onpointerup={() => (comparing = false)}
+      onpointercancel={() => (comparing = false)}
+      onlostpointercapture={() => (comparing = false)}
+      onkeydown={(e) => {
+        if (e.key === ' ' || e.key === 'Enter') comparing = true
+      }}
+      onkeyup={() => (comparing = false)}
+      oncontextmenu={(e) => e.preventDefault()}
+    >
+      Hold to compare
+    </button>
+  {/snippet}
+  {#snippet gradeControls(tab: string)}
+    {#if tab === 'filter'}
+      {@const clipLut = clipLutOf(gradeTarget)}
+      <!-- One swipeable strip on a phone, a grid on a wide screen. -->
+      <div
+        class="flex w-full gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:max-h-56 md:flex-wrap md:overflow-y-auto"
+        data-no-swipe
+      >
+        <button
+          type="button"
+          class="flex w-[4.5rem] shrink-0 flex-col items-center gap-1"
+          aria-pressed={!clipLut}
+          onclick={() => setGrade('lut', null)}
+        >
+          <span
+            class="flex h-14 w-full items-center justify-center rounded-lg border-2 bg-muted {!clipLut
+              ? 'border-primary'
+              : 'border-transparent'}"
+          >
+            <X size={18} aria-hidden="true" />
+          </span>
+          <span class="text-[0.625rem] leading-tight">None</span>
+        </button>
+        {#if !lutLibrary.length}
+          <p class="min-w-48 flex-1 self-center text-xs text-muted-foreground">
+            No LUTs installed. Clone a pack of .cube files from GitHub into the server's luts folder; the README says
+            how.
+          </p>
+        {/if}
+        {#each lutCategories as cat (cat)}
+          <span
+            class="shrink-0 rotate-180 self-center text-[0.5625rem] font-bold tracking-wider text-muted-foreground uppercase [writing-mode:vertical-rl] md:w-full md:rotate-0 md:self-start md:[writing-mode:horizontal-tb]"
+          >
+            {cat}
+          </span>
+          {#each lutLibrary.filter((l) => l.category === cat) as lut (lut.id)}
+            <button
+              type="button"
+              class="flex w-[4.5rem] shrink-0 flex-col items-center gap-1"
+              aria-pressed={clipLut === lut.id}
+              title={lut.name}
+              onclick={() => {
+                if (clipLut !== lut.id) setGrade('lut', { type: 'lut', lut: lut.id })
+              }}
+            >
+              <span
+                class="flex h-14 w-full items-center justify-center overflow-hidden rounded-lg border-2 bg-muted {clipLut ===
+                lut.id
+                  ? 'border-primary'
+                  : 'border-transparent'}"
+              >
+                {#if lut.thumbnail}
+                  <img src={lut.thumbnail} alt="" loading="lazy" class="h-full w-full object-cover" />
+                {:else}
+                  <Contrast size={18} class="text-muted-foreground" aria-hidden="true" />
+                {/if}
+              </span>
+              <span class="line-clamp-2 w-full text-center text-[0.625rem] leading-tight break-words">
+                {lut.name}
+              </span>
+            </button>
+          {/each}
+        {/each}
+      </div>
+      {#if clipLut}
+        <RulerSlider
+          label="Strength"
+          value={clipStrengthOf(gradeTarget)}
+          min={0}
+          max={100}
+          step={1}
+          tick={5}
+          pxPerUnit={2.4}
+          format={(v) => `${Math.round(v)}%`}
+          onchange={setLutStrength}
+        />
+      {/if}
+    {:else}
+      {@const color = clipColorOf(gradeTarget)}
+      <div class="flex w-full gap-1 overflow-x-auto [scrollbar-width:none] md:flex-wrap" data-no-swipe>
+        {#each COLOR_KEYS as key (key)}
+          {@const v = color?.[key] ?? 0}
+          <button
+            type="button"
+            class="flex h-12 min-w-[4.75rem] shrink-0 flex-col items-center justify-center rounded-lg px-1.5 {adjustKey ===
+            key
+              ? 'bg-muted'
+              : ''}"
+            aria-pressed={adjustKey === key}
+            onclick={() => (adjustKey = key)}
+          >
+            <span class="text-xs">{COLOR_LABELS[key]}</span>
+            <span class="font-mono text-[0.6875rem] {v ? 'text-primary' : 'text-muted-foreground'}">
+              {v > 0 ? '+' : ''}{v}
+            </span>
+          </button>
+        {/each}
+      </div>
+      <RulerSlider
+        label={COLOR_LABELS[adjustKey]}
+        value={color?.[adjustKey] ?? 0}
+        min={-100}
+        max={100}
+        step={1}
+        tick={5}
+        pxPerUnit={1.8}
+        onchange={(v) => setClipColor(adjustKey, v)}
+      />
+    {/if}
+  {/snippet}
+  {#snippet layerGradeFooter()}
+    {@render gradeButtons(layerGradeTab, hasGrade(gradeTarget))}
+  {/snippet}
+  <Sheet
+    open={gradeTrack !== null}
+    label="Layer grade"
+    tabs={[
+      ['filter', 'Filter'],
+      ['adjust', 'Adjust'],
+    ]}
+    bind:tab={layerGradeTab}
+    onclose={() => (gradeTrack = null)}
+    footer={layerGradeFooter}
+  >
+    {#if gradeTrack !== null}
+      <p class="mb-2 text-[0.6875rem] leading-snug text-muted-foreground">
+        For every clip on {layerLabel('video', gradeTrack)}.
+        {#if gradeTrack > 0}A layer's grade shows in the render, not in this preview.{/if}
+      </p>
+      {@render gradeControls(layerGradeTab)}
+    {/if}
+  </Sheet>
+
   <!-- One dialog for a video clip: Scale, Rotation, Position, Crop, Filter and Adjust as
 	     tabs of the same sheet (a 30% drawer on a phone). Everything here writes
 	     to the selected clip only. -->
@@ -8595,35 +8863,7 @@
       <Button variant="secondary" class="flex-1" onclick={cancelCropDraft}>Cancel</Button>
       <Button class="flex-1" disabled={!cropDraftDirty} onclick={applyCropDraft}><Check size={14} /> Apply crop</Button>
     {:else if (clipTab === 'filter' || clipTab === 'adjust') && selectedClip}
-      {@const filterTab = clipTab === 'filter'}
-      <Button
-        variant="ghost"
-        class="h-11 text-muted-foreground"
-        disabled={filterTab ? !clipLutOf(selectedClip) : !clipColorOf(selectedClip)}
-        onclick={() => setClipFilter(filterTab ? 'lut' : 'color', null)}
-      >
-        Reset
-      </Button>
-      <button
-        type="button"
-        class="h-11 flex-1 touch-none select-none rounded-md bg-muted px-2 text-xs font-medium disabled:opacity-40"
-        data-no-swipe
-        disabled={!hasGrade(selectedClip)}
-        onpointerdown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId)
-          comparing = true
-        }}
-        onpointerup={() => (comparing = false)}
-        onpointercancel={() => (comparing = false)}
-        onlostpointercapture={() => (comparing = false)}
-        onkeydown={(e) => {
-          if (e.key === ' ' || e.key === 'Enter') comparing = true
-        }}
-        onkeyup={() => (comparing = false)}
-        oncontextmenu={(e) => e.preventDefault()}
-      >
-        Hold to compare
-      </button>
+      {@render gradeButtons(clipTab, hasGrade(gradedSelectedClip))}
       {#if clips.length > 1}
         <Button
           variant="outline"
@@ -8788,114 +9028,12 @@
             A layer's grade shows in the render, not in this preview.
           </p>
         {/if}
-        {#if clipTab === 'filter'}
-          {@const clipLut = clipLutOf(clip)}
-          <!-- One swipeable strip on a phone, a grid on a wide screen. -->
-          <div
-            class="flex w-full gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:max-h-56 md:flex-wrap md:overflow-y-auto"
-            data-no-swipe
-          >
-            <button
-              type="button"
-              class="flex w-[4.5rem] shrink-0 flex-col items-center gap-1"
-              aria-pressed={!clipLut}
-              onclick={() => setClipFilter('lut', null)}
-            >
-              <span
-                class="flex h-14 w-full items-center justify-center rounded-lg border-2 bg-muted {!clipLut
-                  ? 'border-primary'
-                  : 'border-transparent'}"
-              >
-                <X size={18} aria-hidden="true" />
-              </span>
-              <span class="text-[0.625rem] leading-tight">None</span>
-            </button>
-            {#if !lutLibrary.length}
-              <p class="min-w-48 flex-1 self-center text-xs text-muted-foreground">
-                No LUTs installed. Clone a pack of .cube files from GitHub into the server's luts folder; the README
-                says how.
-              </p>
-            {/if}
-            {#each lutCategories as cat (cat)}
-              <span
-                class="shrink-0 rotate-180 self-center text-[0.5625rem] font-bold tracking-wider text-muted-foreground uppercase [writing-mode:vertical-rl] md:w-full md:rotate-0 md:self-start md:[writing-mode:horizontal-tb]"
-              >
-                {cat}
-              </span>
-              {#each lutLibrary.filter((l) => l.category === cat) as lut (lut.id)}
-                <button
-                  type="button"
-                  class="flex w-[4.5rem] shrink-0 flex-col items-center gap-1"
-                  aria-pressed={clipLut === lut.id}
-                  title={lut.name}
-                  onclick={() => {
-                    if (clipLut !== lut.id) setClipFilter('lut', { type: 'lut', lut: lut.id })
-                  }}
-                >
-                  <span
-                    class="flex h-14 w-full items-center justify-center overflow-hidden rounded-lg border-2 bg-muted {clipLut ===
-                    lut.id
-                      ? 'border-primary'
-                      : 'border-transparent'}"
-                  >
-                    {#if lut.thumbnail}
-                      <img src={lut.thumbnail} alt="" loading="lazy" class="h-full w-full object-cover" />
-                    {:else}
-                      <Contrast size={18} class="text-muted-foreground" aria-hidden="true" />
-                    {/if}
-                  </span>
-                  <span class="line-clamp-2 w-full text-center text-[0.625rem] leading-tight break-words">
-                    {lut.name}
-                  </span>
-                </button>
-              {/each}
-            {/each}
-          </div>
-          {#if clipLut}
-            <RulerSlider
-              label="Strength"
-              value={clipStrengthOf(clip)}
-              min={0}
-              max={100}
-              step={1}
-              tick={5}
-              pxPerUnit={2.4}
-              format={(v) => `${Math.round(v)}%`}
-              onchange={setLutStrength}
-            />
-          {/if}
-        {:else}
-          {@const color = clipColorOf(clip)}
-          <div class="flex w-full gap-1 overflow-x-auto [scrollbar-width:none] md:flex-wrap" data-no-swipe>
-            {#each COLOR_KEYS as key (key)}
-              {@const v = color?.[key] ?? 0}
-              <button
-                type="button"
-                class="flex h-12 min-w-[4.75rem] shrink-0 flex-col items-center justify-center rounded-lg px-1.5 {adjustKey ===
-                key
-                  ? 'bg-muted'
-                  : ''}"
-                aria-pressed={adjustKey === key}
-                onclick={() => (adjustKey = key)}
-              >
-                <span class="text-xs">{COLOR_LABELS[key]}</span>
-                <span class="font-mono text-[0.6875rem] {v ? 'text-primary' : 'text-muted-foreground'}">
-                  {v > 0 ? '+' : ''}{v}
-                </span>
-              </button>
-            {/each}
-          </div>
-          <RulerSlider
-            label={COLOR_LABELS[adjustKey]}
-            value={color?.[adjustKey] ?? 0}
-            min={-100}
-            max={100}
-            step={1}
-            tick={5}
-            pxPerUnit={1.8}
-            onchange={(v) => setClipColor(adjustKey, v)}
-          />
+        {#if layerGrades[clip.track ?? 0] && !clip.filters?.some(isGrade)}
+          <p class="mb-2 text-[0.6875rem] leading-snug text-muted-foreground">
+            {layerLabel('video', clip.track ?? 0)} has a grade. A filter or adjustment here replaces it on this clip.
+          </p>
         {/if}
+        {@render gradeControls(clipTab)}
       {:else}
         {#if clipTab === 'zoom'}
           {@const z = zoomOf(clip)}

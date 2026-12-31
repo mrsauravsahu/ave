@@ -112,6 +112,7 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 - TODO: Transitions between clips, with a set duration
 - TODO: Zoom that moves over time (a start and an end zoom per clip)
 - TODO: Desktop NLE layout
+- Grade a whole video layer from its panel; clips' own filters and adjustments are removed, after a warning
 - TODO: A layer's grade shows in the preview
 
 ### Captions, text and fonts
