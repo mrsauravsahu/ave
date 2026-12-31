@@ -65,6 +65,27 @@ export function buildSrt(blocks: Pick<SrtBlock, 'start' | 'end' | 'text'>[]): st
 }
 
 /**
+ * The timeline's subtitle lines as an .srt for the video rendered from `from` to `to`:
+ * timed from its first frame, with a line across either end cut to fit.
+ */
+export function timelineSrt(
+  lines: { startAssembled: number; endAssembled: number; text: string }[],
+  from: number,
+  to: number,
+): string {
+  return buildSrt(
+    lines
+      .map((l) => ({
+        start: Math.max(l.startAssembled, from) - from,
+        end: Math.min(l.endAssembled, to) - from,
+        text: l.text,
+      }))
+      .filter((l) => l.end - l.start > 0.001)
+      .sort((a, b) => a.start - b.start),
+  )
+}
+
+/**
  * Transcripts made before 2026-12-28 wrote a time just under a whole second one second
  * late (116.9999 as 1:57,999), which shows as a word ending before it starts. Those starts,
  * and the end of the word before, go back to where they were.

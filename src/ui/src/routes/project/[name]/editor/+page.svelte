@@ -118,7 +118,7 @@
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import { clipSubtitleLines } from '$lib/subtitle-lines'
   import { cutSilences } from '$lib/silences'
-  import { movedKeys, replaceText } from '$lib/srt-edit'
+  import { movedKeys, replaceText, timelineSrt } from '$lib/srt-edit'
   import type { SrtSaved } from '$lib/SrtEditor.svelte'
   import {
     clearClipGrades,
@@ -5978,6 +5978,17 @@
   const negPx = $derived(totalAssembledDuration ? (padSec * timelineContentW) / totalAssembledDuration : 0)
   const leftPadPx = $derived(timelineViewportW / 2 + negPx)
   const effOut = $derived(renderOut === null ? totalAssembledDuration : Math.min(renderOut, totalAssembledDuration))
+  /** What the timeline says between In and Out, as an .srt; empty when nothing is said. */
+  const exportedSrt = $derived(subPanel === null ? '' : timelineSrt(assembledSubs, effIn, effOut))
+  function exportSrt() {
+    const url = URL.createObjectURL(new Blob([exportedSrt], { type: 'application/x-subrip' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${editSavedName || name}.srt`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    subPanel = null
+  }
   const rangeCustom = $derived(renderIn !== null || renderOut !== null)
   const signedTimecode = (t: number) => (t < -1e-6 ? '-' : '') + formatTimecode(Math.abs(t))
   function setRange(edge: 'in' | 'out', t: number) {
@@ -6967,6 +6978,19 @@
           <Pencil size={14} /> Edit transcript (.srt)
         </Button>
       {/if}
+      <Button
+        variant="outline"
+        class="mb-2 w-full"
+        disabled={!exportedSrt}
+        title={
+          exportedSrt
+            ? 'Download an .srt of only what is on the timeline, timed to the exported video'
+            : 'No subtitles on the timeline'
+        }
+        onclick={exportSrt}
+      >
+        <Download size={14} /> Export Subtitles in timeline
+      </Button>
       <Button
         variant="outline"
         class="mb-4 w-full"
