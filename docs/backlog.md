@@ -1242,8 +1242,8 @@ Describe an edit in plain words and get it: storyboarded, shown for approval, pl
   - What counts as an illustration: graphics like that branch's, drawings,
     animations or generated images?
   - Is Claude Code a choice beside the local model, or for different work?
-  - Claude Code normally uses a hosted model: may transcripts or frames leave
-    the machine (7.5)?
+  - Claude Code normally uses a hosted model, so it would get only the
+    transcript (7.29). Is that enough for the illustrations you have in mind?
   - Should an illustration land on a timeline layer you can edit?
 - **Related:** 8.4 (HyperFrames spike), 10.9.
 
@@ -1258,6 +1258,35 @@ Describe an edit in plain words and get it: storyboarded, shown for approval, pl
     and subtitles? A render may already have captions burned in.
   - Made automatically after a render (as 7.12 does after ingest), or on ask?
 - **Related:** 7.11, 7.13, 7.25.
+
+## 7.29 Hosted models get only the transcript (P2) [new]
+- **Ask:** "for hosted models, ave should use the export subtitles in timeline
+  so only transcription is passed, no other data" (owner, 2026-12-31).
+- **Done when:** whatever ave sends a hosted model is the transcription, taken
+  from the timeline's exported subtitles (Export Subtitles in timeline,
+  `timelineSrt`), and no other data. Frames are never sent to one.
+- **Today:** not met. The code treats local and hosted models the same: whatever
+  `GENAI_BACKEND` or `AVE_OPENAI_COMPATIBLE_API_BASE_URL` points at gets the same
+  requests. The default, Ollama on this machine, is local. Once a hosted one is
+  set, it can get:
+  - video frames as images (vision pass, reel planning, account pick), unless
+    `AVE_VISION_BASE_URL` sends them elsewhere;
+  - project, source and clip file names, durations, camera log type, current
+    clips, grades and LUT names;
+  - account handles and descriptions;
+  - the typed request, ave's own instructions and the agent's tool results;
+  - transcripts read from each source's subtitles, not the timeline's export.
+- **Note:** the export is built in the browser (`src/ui/src/lib/srt-edit.ts`)
+  and models are called from the server. Claude Code can read files on the
+  machine it runs on, so it would have to be given the transcript and nothing
+  else.
+- **Open questions:**
+  - Do your typed request and ave's instructions to the model count as other
+    data? A model cannot tell what to do from a transcript alone.
+  - Before anything is on the timeline (a first cut, ready reels from a clip)
+    there is nothing to export. Use a local model then, or the clip's own
+    subtitles?
+- **Related:** 7.5, 7.27, 10.9.
 ---
 
 # Epic 8: Render and export

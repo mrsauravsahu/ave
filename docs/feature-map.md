@@ -266,6 +266,7 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 ### Security and privacy
 - Self-hosted on your own hardware: no hosted service, no login, for a network you trust
 - Local models (Ollama, MLX)
+- TODO: Hosted models get only the transcript, from the timeline's exported subtitles
 - TODO: HTTPS for the phone
 
 ### Accessibility
