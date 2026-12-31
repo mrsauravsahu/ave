@@ -291,12 +291,60 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 Issues found by testing `main` at 9d93e42 on 2026-12-31: Linux, headless Chromium at desktop size unless said. P1 loses work or gives wrong output, P2 a feature is broken or misleading, P3 polish and test upkeep. Testing is still going on, so more will be added.
 
 ### Product
+- **P1: The preview of a graded clip can stay black**
+  - Steps: give a main track clip a filter, an adjustment or a layer grade, then open the editor, a few times over. A new crop rebuilds the same drawing surface
+  - Expected: the graded picture
+  - Actual: the preview is black and stays black through stepping and playing. Seen about 1 load in 4 to 1 in 12
+  - Regression: yes, from the 2026-12-24 change that copies each video frame once to the LUT canvas, made before ave moved here
+  - Checked: run in headless Chromium. The first frame upload comes out empty with no error, and every later `texSubImage2D` fails (`LutCanvas.svelte`). Not tried on Safari or a real phone
+- **P2: Scale turns a layer's box into the frame's shape**
+  - Steps: on a video layer with a wide box, open Transform, Scale and drag
+  - Expected: the box grows or shrinks with the same shape
+  - Actual: width and height take the same percentage, so the picture is cropped
+  - Regression: yes, since crop started giving boxes other shapes. A fix is on branch `fix-layer-scale-aspect`, not merged
+  - Checked: run in browser at phone width
+- **P2: Apply to layer for Scale reshapes the other clips**
+  - Steps: two clips of different shapes on a layer, open one's Scale tab, tap Apply to V2
+  - Expected: each clip is scaled and keeps its shape
+  - Actual: the others get the first clip's width and height, so a 9:16 picture becomes a wide strip
+  - Regression: new with Apply to layer (#26)
+  - Checked: run in browser at phone width
+- **P2: Tracking a plain coloured object shrinks the outline**
+  - Steps: track an evenly coloured shape that moves, move it to a new layer, add blur, export
+  - Expected: the blur covers the object to the end
+  - Actual: the outline shrinks to a corner of the object within 4 seconds, and Finer edges does not bring it back
+  - Regression: no
+  - Checked: run on a made-up flat square. A textured patch kept its size. Not tried on real footage
+- **P2: Subtitles are left out of an export without any warning on some installs**
+  - Steps: export an edit with subtitles on, on a server with melt 7.22 (Ubuntu 24.04)
+  - Expected: subtitles burned in, or an error
+  - Actual: the video renders without them, because this melt has no `subtitle` filter
+  - Regression: no, depends on the melt version
+  - Checked: `render-layers.spec.mjs` fails and `melt -query filters` lists no `subtitle`
 - **P2: A flat (not colour recovered) DJI clip turns black in the preview on crop and other edits**
   - Steps: add such a clip as a source, open it in the editor, apply a crop
   - Expected: the preview keeps showing the footage
   - Actual: the preview goes black (user report)
   - Regression: not known
-  - Checked: not reproduced. Possible cause: the browser cannot draw the 10-bit HEVC original, so try Proxies first
+  - Checked: not reproduced. Possible causes: the graded preview issue above, or the browser cannot draw the 10-bit HEVC original
+- **P3: The trim handles are rounded again**
+  - Steps: select a clip in the timeline
+  - Expected: straight bars, as `trim-handles.spec.mjs` asks
+  - Actual: rounded ends
+  - Regression: yes, from the 2026-12-28 crop stage change made before ave moved here, unless the new look is wanted
+  - Checked: run in browser
+- **P3: The README still says a second click goes to the start or end of a clip**
+  - Steps: click a selected clip away from its edges
+  - Expected: as "Timeline behavior" in the README and `needle-edge.spec.mjs` say
+  - Actual: the needle stays where it is
+  - Regression: a deliberate change of 2026-12-28, so the README and the test are stale
+  - Checked: run in browser and read the code
+- **P3: The README's Running steps skip the Python packages**
+  - Steps: start the server as "Running" says, then use tracking
+  - Expected: it works
+  - Actual: the server uses the system `python3`, which does not have the packages `uv` installs. The "Python" section says to use `uv run npm start`
+  - Regression: yes, since the move to uv (#23)
+  - Checked: read the README and `lib/tracking.js`
 
 ### Tests and CI
 - **P2: CI runs no tests**
