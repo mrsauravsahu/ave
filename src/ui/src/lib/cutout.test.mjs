@@ -38,3 +38,22 @@ test('a path follows the part of the picture the box shows, filling it', () => {
   const left = { x: 0, y: 0, width: 0.5, height: 1 }
   assert.equal(pathInBox(dot, { width: 400, height: 200 }, { width: 100, height: 200 }, left, true), 'M100.0 100.0Z')
 })
+
+test('a widened path takes in the edges, and holes go the other way round', () => {
+  const picture = { width: 100, height: 100 }
+  const square = (a, b) => [
+    [a, a],
+    [b, a],
+    [b, b],
+    [a, b],
+  ]
+  const outline = [square(0.2, 0.8), square(0.4, 0.6)]
+  assert.equal(
+    pathInBox(outline, picture, picture),
+    'M20.0 20.0L80.0 20.0L80.0 80.0L20.0 80.0ZM40.0 60.0L60.0 60.0L60.0 40.0L40.0 40.0Z',
+  )
+  // A tenth of a 0.5 box of a 100 px picture: 5 px past every edge.
+  const wide = pathInBox(outline, picture, picture, undefined, false, { share: 0.1, box: [0, 0, 0.5, 0.5] })
+  assert.match(wide, /A5\.0 5\.0 0 1 1/)
+  assert.match(wide, /M20\.0 15\.0L80\.0 15\.0L80\.0 25\.0L20\.0 25\.0Z/)
+})

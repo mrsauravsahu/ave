@@ -6369,6 +6369,8 @@
       muted: true,
       hideSubtitles: true,
       cutout: { id: cutout },
+      // Kept so the layer's tools know it was tracked: its blur can be widened.
+      origin: { kind: 'tracking', clip: base.id, tracking: cutout },
     }
     clips = [...clips, layer]
     selectedClipId = layer.id
@@ -6391,13 +6393,19 @@
     }
   })
   /** The outline effect's path on each cutout layer, by clip id. */
-  let cutoutLines = $state<Record<string, SVGPathElement | null>>({})
+  let cutoutLines = $state<Record<string, SVGSVGElement | null>>({})
   // Without `object-view-box` (Safari) a layer's picture is not cropped in the preview.
   const canViewBox = typeof CSS !== 'undefined' && CSS.supports('object-view-box', 'inset(0)')
 
   /** A clip's blur and outline filters. */
   const blurOf = (clip: api.EditorClip | null) => clip?.filters?.find((f) => f.type === 'blur')
   const outlineOf = (clip: api.EditorClip | null) => clip?.filters?.find((f) => f.type === 'outline')
+  /** Whether a layer was made by tracking, so that its blur has an area to widen. */
+  const isTracked = (clip: api.EditorClip) => clip.origin?.kind === 'tracking' || Boolean(clip.cutout)
+  const blurAreaOf = (clip: api.EditorClip) => {
+    const f = blurOf(clip)
+    return f?.type === 'blur' && isTracked(clip) ? (f.area ?? 0) : 0
+  }
   /** A blur strength (px at 1080 lines) as CSS on the preview's frame, as the render scales it. */
   const blurStyle = (clip: api.EditorClip | null) => {
     const f = blurOf(clip)
@@ -7416,6 +7424,7 @@
                       cutout: cutouts[clip.cutout.id] ?? null,
                       region: canViewBox ? layerViewCrop(clip, true) : null,
                       stretch: Boolean(clipCropOf(clip)?.stretch),
+                      area: blurAreaOf(clip),
                       line: cutoutLines[clip.id] ?? null,
                     }
                   }
@@ -7436,17 +7445,32 @@
                 ></video>
                 {#if outlineOf(clip) && clip.cutout}
                   {@const line = outlineOf(clip) as Extract<api.ClipFilter, { type: 'outline' }>}
+                  <!-- The outer half of a doubled stroke: what is inside the shape is masked
+									     off, so a widened shape's inner edges are not drawn. -->
                   <svg
+                    bind:this={cutoutLines[clip.id]}
                     class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
                     style={clipRotateOf(owner) ? `transform:rotate(${clipRotateOf(owner)}deg);` : ''}
                     aria-hidden="true"
                   >
+                    <mask
+                      id="outside-{clip.id}"
+                      maskUnits="userSpaceOnUse"
+                      x="-50%"
+                      y="-50%"
+                      width="200%"
+                      height="200%"
+                    >
+                      <rect x="-50%" y="-50%" width="200%" height="200%" fill="white" />
+                      <path data-shape fill="black" />
+                    </mask>
                     <path
-                      bind:this={cutoutLines[clip.id]}
+                      data-shape
+                      mask="url(#outside-{clip.id})"
                       fill="none"
                       stroke="#{line.color}"
                       stroke-linejoin="round"
-                      style="stroke-width:{(line.width / 10.8).toFixed(3)}cqmin"
+                      style="stroke-width:{(line.width / 5.4).toFixed(3)}cqmin"
                     />
                   </svg>
                 {:else if outlineOf(clip)}
@@ -8959,10 +8983,23 @@
                 step={1}
                 value={blur.strength}
                 aria-label="Blur strength"
-                oninput={(e) => setClipFilter('blur', { type: 'blur', strength: Number(e.currentTarget.value) })}
+                oninput={(e) => setClipFilter('blur', { ...blur, strength: Number(e.currentTarget.value) })}
               />
             {/if}
           </div>
+          {#if blur?.type === 'blur' && isTracked(clip)}
+            <div class="mt-3 flex items-center gap-3">
+              <span class="w-20 text-center text-xs">Area</span>
+              <Range
+                min={0}
+                max={100}
+                step={1}
+                value={blur.area ?? 0}
+                aria-label="Blur area"
+                oninput={(e) => setClipFilter('blur', { ...blur, area: Number(e.currentTarget.value) || undefined })}
+              />
+            </div>
+          {/if}
           <div class="mt-3 flex items-center gap-3">
             <Button
               variant={line ? 'default' : 'outline'}
@@ -9000,9 +9037,9 @@
               {/each}
             </div>
           {/if}
-          {#if clip.cutout}
+          {#if isTracked(clip)}
             <p class="mt-3 text-[0.6875rem] leading-snug text-muted-foreground">
-              This layer is one tracked object, so these apply to the object only.
+              This layer is one tracked object, so these apply to it only. Area widens the blur around it.
             </p>
           {/if}
         {:else if clipTab === 'speed'}

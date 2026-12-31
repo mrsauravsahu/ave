@@ -12,7 +12,8 @@
 //   { "type": "lut",  "lut": "basics/cinematic.cube", "strength": 70 }
 //   { "type": "color", "exposure": 20, "saturation": -10 }  (see grade.js)
 //   { "type": "crop", "aspectRatio": "4:3", "stretch": false }
-//   { "type": "blur", "strength": 30 }                px at 1080 lines
+//   { "type": "blur", "strength": 30, "area": 20 }    px at 1080 lines; `area` widens
+//                                                     the blur on a tracked object
 //   { "type": "outline", "width": 8, "color": "ff3b30" }
 //
 // Where each one lands in the MLT document:
@@ -61,7 +62,8 @@ const clamp = (v, lo, hi) => (Number(v) > 0 ? Math.min(hi, Math.max(lo, Number(v
 export function clipEffects(filters) {
   const effects = (Array.isArray(filters) ? filters : []).filter((f) => f?.type === 'blur' || f?.type === 'outline')
   const clean = normalizeFilters(effects)
-  return { blur: clean.find((f) => f.type === 'blur')?.strength, outline: clean.find((f) => f.type === 'outline') }
+  const blur = clean.find((f) => f.type === 'blur')
+  return { blur: blur?.strength, area: blur?.area, outline: clean.find((f) => f.type === 'outline') }
 }
 
 /** The filter types the renderer understands. Anything else is ignored. */
@@ -88,7 +90,8 @@ export function normalizeFilter(f, i = 0) {
   }
   if (type === 'blur') {
     const strength = clamp(f.strength, 1, 100)
-    return strength ? { id: `filter-${i}`, type: 'blur', strength } : null
+    const area = clamp(f.area, 1, 100)
+    return strength ? { id: `filter-${i}`, type: 'blur', strength, ...(area ? { area } : {}) } : null
   }
   if (type === 'outline') {
     const width = clamp(f.width, 1, 40)

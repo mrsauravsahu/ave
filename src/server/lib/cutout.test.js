@@ -4,7 +4,17 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { bakeCutout, boxAt, drawMask, lostStretches, outlineAt, readCutout, saveCutout, effectScale } from './cutout.js'
+import {
+  bakeCutout,
+  boxAt,
+  drawMask,
+  lostStretches,
+  outlineAt,
+  readCutout,
+  saveCutout,
+  effectScale,
+  reachOf,
+} from './cutout.js'
 
 const W = 640
 const H = 360
@@ -164,4 +174,16 @@ test('effects are sized by how far the layer is scaled on the output', () => {
   // A landscape source covering a 2160x3840 frame is scaled up 3840/1080 times.
   const scale = effectScale(video, { box: { width: 2160, height: 3840 }, frame: 2160 })
   assert.equal(scale, 2 / (3840 / 1080))
+})
+
+test('a wider area takes in what is near the outline, and no further', () => {
+  const mask = drawMask(100, 100, [square(0.4, 0.6)], 10)
+  const at = (x, y) => mask[y * 100 + x]
+  assert.equal(at(50, 50), 255)
+  assert.equal(at(33, 50), 255)
+  assert.equal(at(27, 50), 0)
+  // The corners are rounded: the same distance in every direction.
+  assert.equal(at(31, 31), 0)
+  assert.equal(reachOf(20, [0, 0, 0.5, 0.25], 200, 400), 20)
+  assert.equal(reachOf(undefined, [0, 0, 0.5, 0.25], 200, 400), 0)
 })
