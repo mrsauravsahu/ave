@@ -117,6 +117,8 @@ async function plan(chat, instruction, deps) {
   await deps.save(chat)
   try {
     const result = await deps.plan(chat.project, instruction)
+    // Nothing was planned: a question, or something the planner needs first.
+    if (result?.answered) return say(chat, result.answer, { project: chat.project })
     const title = result?.title ?? result?.edit?.title
     say(
       chat,
