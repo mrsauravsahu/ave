@@ -62,6 +62,22 @@ test.describe('apply a setting to the layer', () => {
     await expect.poll(rotations).toEqual([20, 0, 5, 0])
   })
 
+  test('scaling a layer keeps the shape of its box', async ({ page, request }) => {
+    const box = { x: 0, y: 0, width: 100, height: 57.8 }
+    const clips = [{ id: 'm', source, inTime: 0, outTime: 3 }, layer('a', 0, { layout: box })]
+    const sheet = await open(page, request, clips, 'a', 'Scale')
+    const scale = sheet.getByRole('slider', { name: 'Scale' })
+    for (let i = 0; i < 4; i++) await scale.press('Shift+ArrowLeft')
+    const layout = () => saved(request, (c) => c.layout).then(([, a]) => a)
+    await expect.poll(async () => (await layout()).width).toBeCloseTo(60, 1)
+    const small = await layout()
+    expect(small.height).toBeCloseTo(34.68, 1)
+    expect(small.y + small.height / 2).toBeCloseTo(28.9, 1)
+    for (let i = 0; i < 4; i++) await scale.press('Shift+ArrowRight')
+    await expect.poll(async () => (await layout()).width).toBeCloseTo(100, 1)
+    expect((await layout()).height).toBeCloseTo(57.8, 1)
+  })
+
   test('a crop on a layer refits every clip’s box, with no warning when none is cropped', async ({ page, request }) => {
     const main = { id: 'm', source, inTime: 0, outTime: 3 }
     const clips = [main, layer('a', 0), layer('b', 1.5, { layout: { x: 50, y: 50, width: 40, height: 40 } })]

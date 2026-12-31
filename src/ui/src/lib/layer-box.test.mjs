@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fitBoxToAspect, cropBoxLayout } from './layer-box.ts'
+import { fitBoxToAspect, cropBoxLayout, scaleBox } from './layer-box.ts'
 
 const px = (l, band) => (l.width / l.height) * band // a box's own width over height
 const BAND = 9 / 16
@@ -68,4 +68,24 @@ test('a crop then its removal goes back to where the picture started', () => {
   const back = cropBoxLayout(cropped, region, FULL, PIC, BAND)
   const whole = cropBoxLayout(covered, FULL, FULL, PIC, BAND)
   for (const k of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(back[k] - whole[k]) < 0.1, k)
+})
+
+test('scaling keeps the shape and the centre of a box', () => {
+  const panel = { x: 0, y: 0, width: 100, height: 57.8125 }
+  const half = scaleBox(panel, 50)
+  assert.deepEqual(half, { x: 25, y: 14.453125, width: 50, height: 28.90625 })
+  assert.deepEqual(scaleBox(half, 100), panel, 'and back')
+})
+
+test('a box the shape of the band still takes the same percentage on both sides', () => {
+  assert.deepEqual(scaleBox({ x: 0, y: 0, width: 100, height: 100 }, 60), { x: 20, y: 20, width: 60, height: 60 })
+})
+
+test('scaling stops at the limits without changing the shape', () => {
+  const tall = { x: 45, y: 0, width: 10, height: 100 }
+  for (const width of [0.1, 300]) {
+    const b = scaleBox(tall, width)
+    assert.ok(Math.abs(b.width / b.height - 0.1) < 1e-9)
+    assert.ok(b.width >= 5 - 1e-9 && b.height <= 400 + 1e-9)
+  }
 })

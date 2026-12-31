@@ -35,6 +35,20 @@ export function fitBoxToAspect(box: Layout, aspect: number, bandAspect: number):
   }
 }
 
+/**
+ * A box made `width` percent of the band wide, about its own centre. The height
+ * follows by the same factor: giving both axes the same percentage instead would
+ * turn every box into the band's shape. Both sides stay within 5 to 400 percent.
+ */
+export function scaleBox(box: Layout, width: number): Layout {
+  const min = 5 / Math.min(box.width, box.height)
+  const max = 400 / Math.max(box.width, box.height)
+  const k = Math.max(min, Math.min(max, width / box.width))
+  const w = box.width * k
+  const h = box.height * k
+  return { x: box.x + (box.width - w) / 2, y: box.y + (box.height - h) / 2, width: w, height: h }
+}
+
 export interface Region {
   x: number
   y: number

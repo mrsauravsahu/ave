@@ -86,8 +86,8 @@ why, so changes keep it consistent.
   phone editors' transform panel. The rulers are `src/ui/src/lib/RulerSlider.svelte`:
   the needle stays in the middle and the scale is dragged under it (arrow keys
   step, shift steps by ten). It writes the clip's `layout` (scale about its own
-  centre, and the centre's position, both percent of the band) and `rotate`
-  (degrees); Reset drops both. The old Layout row of X/Y/W/H sliders above the
+  centre, keeping the box's shape, and the centre's position, both percent of the
+  band) and `rotate` (degrees); Reset drops both. The old Layout row of X/Y/W/H sliders above the
   timeline is gone -- this replaced it, and uniform scale is what the sheet
   offers.
 - **Zoom** (a tab of the same sheet) zooms the picture inside its box, which keeps

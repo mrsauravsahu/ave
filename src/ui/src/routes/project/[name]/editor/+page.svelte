@@ -106,7 +106,7 @@
   import TrackObjectModal from '$lib/TrackObjectModal.svelte'
   import FinerTracking, { type Finer } from '$lib/FinerTracking.svelte'
   import { cutoutVideo, type CutoutView } from '$lib/cutout'
-  import { fitBoxToAspect, cropBoxLayout } from '$lib/layer-box'
+  import { fitBoxToAspect, cropBoxLayout, scaleBox } from '$lib/layer-box'
   import { boxOffsets, maxBox, nearestRatio, pixelAspect, type Box } from '$lib/crop-box'
   import { containLayout } from '$lib/contain-layout'
   import Smile from '@lucide/svelte/icons/smile'
@@ -4692,15 +4692,9 @@
     }
   }
 
-  /**
-   * Resize the clip about its own centre. Both axes take the same percentage,
-   * which is of the band's width and height in turn, so the picture keeps its
-   * shape — exactly what clipLayoutGeometry does in the render.
-   */
+  /** Resize the clip about its own centre, keeping the shape of its box. */
   function setClipSize(clip: api.EditorClip, size: number) {
-    const t = clipTransformOf(clip)
-    const next = Math.max(5, Math.min(400, size))
-    updateClipLayout(clip.id, { x: t.cx - next / 2, y: t.cy - next / 2, width: next, height: next })
+    updateClipLayout(clip.id, scaleBox(ensureClipLayout(clip), size))
   }
 
   /** Move the clip's centre, in percent of the band. */
