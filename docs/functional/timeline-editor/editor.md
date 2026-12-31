@@ -158,6 +158,13 @@ S1 is the transcript's row. **Retry a part** hears a picked stretch of V1 again
   split at its pauses; the way that finds more words wins. The same pick gives the same
   answer, so a word still missing needs a different pick.
 
+## Exporting the timeline's subtitles
+
+**Export Subtitles in timeline** in the subtitle layer's panel downloads an .srt of the
+lines on the timeline only (`timelineSrt` in `src/ui/src/lib/srt-edit.ts`): cuts, speed,
+this edit's changes and S2 are applied, and clips with subtitles off are left out. Times
+count from In, so the file matches the exported video.
+
 ## Editing the transcript (.srt)
 
 S1's panel opens the source's `.subtitle.srt` as text. It is the source's file, so every

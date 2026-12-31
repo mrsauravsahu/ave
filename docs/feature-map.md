@@ -118,6 +118,7 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 
 ### Captions, text and fonts
 - Subtitles burn into renders (library clips too)
+- Export the subtitles in the timeline as an .srt from the subtitle layer's panel, timed to the exported video
 - Edit the transcript as raw .srt from S1's panel (or the project page), with find and replace that finds phrases across words, and the browser's spell check
 - Retry a part: drag a stretch of the timeline and have just that heard again; the words land on a second subtitle row (S2) and stand in for S1's there, in this edit only; delete S2 to go back
 - A line said again within a few seconds is kept each time: voiced parts of the audio with no words are transcribed again on their own
