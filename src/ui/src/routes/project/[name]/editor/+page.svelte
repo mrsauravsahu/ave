@@ -128,6 +128,7 @@
     withLayerGrade,
     type LayerGrades,
   } from '$lib/layer-grade'
+  import { copySetting, isLayerSetting, settingTargets } from '$lib/layer-settings'
   import { closeGaps, deleteVideoLayer, trackWithout } from '$lib/gaps'
 
   const name = $derived(page.params.name ?? '')
@@ -521,31 +522,68 @@
     const pic = picDims() // the stage's picture, read before the draft goes
     const savedClip = clips.find((c) => c.id === d.clipId) ?? null // as it was, before the new crop
     setClipFilter('crop', crop)
-    // A layer's box does not follow its crop by itself, and a crop must not move or rescale
-    // what is left: the picture keeps its scale and its place, and the box becomes the part
-    // kept (the whole picture when the crop is removed).
-    const clip = clips.find((c) => c.id === d.clipId)
-    if (clip && (clip.track ?? 0) > 0 && !clip.reference && pic.w) {
-      const FULL_REGION = { x: 0, y: 0, width: 1, height: 1 }
-      const regionOf = (c: CropFilter | null): Box | null => {
-        if (!c) return FULL_REGION
-        if (c.stretch) return null // a stretch has no region: the whole picture is reshaped
-        if (c.rect) return { x: c.rect.x, y: c.rect.y, width: c.rect.width, height: c.rect.height }
-        return c.aspectRatio
-          ? maxBox(ASPECT_RATIO[c.aspectRatio] ?? 1, pic.w, pic.h, c.offsetX ?? 0, c.offsetY ?? 0)
-          : FULL_REGION
-      }
-      const before = regionOf(clipCropOf(savedClip))
-      const after = regionOf(crop)
-      const layout = ensureClipLayout(clip)
-      if (before && after) updateClipLayout(clip.id, cropBoxLayout(layout, before, after, pic.w / pic.h, bandAspect))
-      else {
-        const aspect = crop?.aspectRatio ? (ASPECT_RATIO[crop.aspectRatio] ?? null) : pic.w / pic.h
-        if (aspect) updateClipLayout(clip.id, fitBoxToAspect(layout, aspect, bandAspect))
-      }
-    }
+    clips = clips.map((c) => (c.id === d.clipId ? cropLayerBox(c, clipCropOf(savedClip), pic.w / pic.h) : c))
     cropDraft = null
     clipFilterMenu = null
+  }
+
+  /**
+   * A layer clip whose crop was `old`, with its box fitted to the crop it has now. The
+   * box does not follow a crop by itself, and a crop must not move or rescale what is
+   * left: the picture keeps its scale and its place, and the box becomes the part kept
+   * (the whole picture when the crop is removed). `aspect` is the picture's own.
+   */
+  function cropLayerBox(clip: api.EditorClip, old: CropFilter | null, aspect: number): api.EditorClip {
+    if ((clip.track ?? 0) === 0 || clip.reference || !(aspect > 0)) return clip
+    const crop = clipCropOf(clip)
+    const layout = ensureClipLayout(clip)
+    // A stretch has no region: the whole picture is reshaped.
+    if (old?.stretch || crop?.stretch) {
+      const shape = crop?.aspectRatio ? (ASPECT_RATIO[crop.aspectRatio] ?? null) : aspect
+      return shape ? { ...clip, layout: fitBoxToAspect(layout, shape, bandAspect) } : clip
+    }
+    const before = cropRegionOf(old, aspect) ?? FULL_PICTURE
+    const after = cropRegionOf(crop, aspect) ?? FULL_PICTURE
+    return { ...clip, layout: cropBoxLayout(layout, before, after, aspect, bandAspect) }
+  }
+
+  // --- One tab's setting on every clip of the layer ($lib/layer-settings) ---
+  /** The clip the open tab describes: the selected one, with the crop still being drawn. */
+  const layerSource = $derived.by(() => {
+    if (!selectedClip || clipTab !== 'crop' || !cropDraft) return selectedClip
+    const crop = cropFromDraft(cropDraft)
+    const rest = (selectedClip.filters ?? []).filter((f) => f.type !== 'crop')
+    return { ...selectedClip, filters: crop ? [...rest, crop] : rest }
+  })
+  /** What applying the open tab to the layer would change; null on a tab that cannot. */
+  const layerApply = $derived.by(() => {
+    if (!clipFilterMenu || !layerSource || !isLayerSetting(clipTab)) return null
+    // A stretched picture has no window to zoom.
+    const list = clipTab === 'zoom' ? clips.filter((c) => !zoomBlocked(c)) : clips
+    return settingTargets(list, layerSource, clipTab, ensureClipLayout)
+  })
+  const SETTING_NAMES = {
+    zoom: 'zoom',
+    scale: 'scale',
+    rotation: 'rotation',
+    position: 'position',
+    crop: 'crop',
+    effects: 'blur or outline',
+  }
+  /** Waiting for a yes before the other clips' own settings are replaced. */
+  let confirmLayerApply = $state(false)
+  function applyToLayer() {
+    confirmLayerApply = false
+    const from = layerSource
+    const setting = clipTab
+    if (!from || !layerApply || !isLayerSetting(setting)) return
+    const ids = new Set(layerApply.targets.map((c) => c.id))
+    if (setting === 'crop') applyCropDraft()
+    clips = clips.map((c) => {
+      if (!ids.has(c.id)) return c
+      const next = copySetting(from, c, setting, ensureClipLayout)
+      return setting === 'crop' ? cropLayerBox(next, clipCropOf(c), pictureAspectOf(c)) : next
+    })
   }
 
   /** Which moment of a clip's file the crop stage shows: under the needle if it is on the clip, else its first frame. */
@@ -6788,6 +6826,31 @@
   </Dialog.Root>
 {/if}
 
+{#if confirmLayerApply && layerApply && selectedClip}
+  {@const own = layerApply.own}
+  {@const what = SETTING_NAMES[clipTab as keyof typeof SETTING_NAMES]}
+  <Dialog.Root
+    open
+    onOpenChange={(open) => {
+      if (!open) confirmLayerApply = false
+    }}
+  >
+    <Dialog.Content drawer showCloseButton={false} class="block sm:max-w-sm p-5">
+      <Dialog.Title class="mb-2 text-sm font-semibold">
+        Apply this {what} to all of {layerLabel('video', selectedClip.track ?? 0)}?
+      </Dialog.Title>
+      <p class="mb-4 text-xs text-muted-foreground">
+        {own === 1 ? '1 clip on this layer has its' : `${own} clips on this layer have their`} own {what}. This clip's
+        will replace it. Undo reverts it.
+      </p>
+      <div class="flex justify-end gap-2">
+        <Button variant="ghost" onclick={() => (confirmLayerApply = false)}>Cancel</Button>
+        <Button onclick={applyToLayer}>Replace and apply</Button>
+      </div>
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}
+
 {#if pendingGradeTrack !== null}
   {@const track = pendingGradeTrack}
   {@const count = gradedClips(clips, track).length}
@@ -8858,10 +8921,26 @@
   <!-- One dialog for a video clip: Scale, Rotation, Position, Crop, Filter and Adjust as
 	     tabs of the same sheet (a 30% drawer on a phone). Everything here writes
 	     to the selected clip only. -->
+  {#snippet layerApplyButton(clip: api.EditorClip)}
+    {#if layerApply && clips.some((c) => c.id !== clip.id && (c.track ?? 0) === (clip.track ?? 0))}
+      {@const count = layerApply.targets.length}
+      {@const layer = `V${(clip.track ?? 0) + 1}`}
+      <Button
+        variant="outline"
+        class="ml-auto"
+        disabled={!count}
+        title="Give every clip on this layer this clip's {SETTING_NAMES[clipTab as keyof typeof SETTING_NAMES]}"
+        onclick={() => (layerApply.own ? (confirmLayerApply = true) : applyToLayer())}
+      >
+        {count ? `Apply to ${layer} (${count})` : `Same on ${layer}`}
+      </Button>
+    {/if}
+  {/snippet}
   {#snippet clipSheetFooter()}
     {#if clipTab === 'crop'}
       <Button variant="secondary" class="flex-1" onclick={cancelCropDraft}>Cancel</Button>
       <Button class="flex-1" disabled={!cropDraftDirty} onclick={applyCropDraft}><Check size={14} /> Apply crop</Button>
+      {#if selectedClip}{@render layerApplyButton(selectedClip)}{/if}
     {:else if (clipTab === 'filter' || clipTab === 'adjust') && selectedClip}
       {@render gradeButtons(clipTab, hasGrade(gradedSelectedClip))}
       {#if clips.length > 1}
@@ -8880,10 +8959,11 @@
       <Button variant="ghost" size="xs" class="text-muted-foreground" onclick={() => resetClipTransform(rc)}>
         Reset
       </Button>
+      {@render layerApplyButton(rc)}
     {/if}
   {/snippet}
   <Sheet
-    open={Boolean(selectedClip && clipFilterMenu)}
+    open={Boolean(selectedClip && clipFilterMenu) && !confirmLayerApply}
     anchor={clipSheetAnchor}
     label="Clip settings"
     tabs={clipTabs}
@@ -9019,7 +9099,7 @@
             </Button>
           {/if}
           <p class="mt-2 text-[0.6875rem] leading-snug text-muted-foreground">
-            This clip only. It is saved when you apply.
+            It is saved when you apply, to this clip or to every clip on its layer.
           </p>
         {/if}
       {:else if clipTab === 'filter' || clipTab === 'adjust'}
