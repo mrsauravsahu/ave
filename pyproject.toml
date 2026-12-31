@@ -4,6 +4,8 @@ version = "0.0.1"
 requires-python = ">=3.13"
 dependencies = [
   "numpy",
+  # Object tracking (track.py, outline.py): the contrib build has the trackers.
+  "opencv-contrib-python-headless==4.14.0.94",
   "yt-dlp[default]",
   # Subtitles: macOS runs openai-whisper (generate-subtitles.darwin.py), everything else faster-whisper.
   "openai-whisper; sys_platform == 'darwin'",

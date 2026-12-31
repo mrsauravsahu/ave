@@ -159,7 +159,9 @@ Start at [docs/README.md](docs/README.md).
 
 ## Dependencies
 
-FFmpeg, Python + Whisper, Node.js + npm, `melt` (MLT). The AI features
+FFmpeg, Python + Whisper, Node.js + npm, `melt` (MLT). Tracking an area also uses
+OpenCV's contrib trackers, which `uv sync` installs ([Python](#python)). Tapping or
+circling something to track also uses a 48 MB selection model, which the server fetches the first time. The AI features
 also need a local model (Ollama on :11434, or MLX on `MLX_BASE_URL`) and MongoDB.
 
 ## License

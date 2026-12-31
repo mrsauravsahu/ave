@@ -19,7 +19,9 @@
 //   lut  -> a filter on the clip's playlist entry (avfilter.lut3d), so it grades
 //           only that cut.
 //   blur, outline -> filters on the clip's playlist entry: the whole picture is
-//           blurred, or framed along its edges
+//           blurred, or framed along its edges. A clip that shows a tracked object
+//           alone (`cutout`) gets both baked into its see-through file instead, so
+//           they apply to the object only (lib/cutout.js)
 //   crop -> the producer for that clip's source (an avfilter.crop followed by a
 //           fit-and-pad into the band), because the band is a single affine on
 //           the tractor and cannot vary per clip. A crop *overrides* the project

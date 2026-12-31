@@ -1,4 +1,4 @@
-# The ave server: API, ffmpeg, melt, whisper, yt-dlp. The UI is not in it: that is on
+# The ave server: API, ffmpeg, melt, whisper, yt-dlp, OpenCV's trackers. The UI is not in it: that is on
 # GitHub Pages (npm run publish), and connects to this server by its address.
 # arm64 first (Raspberry Pi 4 and up). Build from the ave directory:
 #   docker build --platform linux/arm64 -f src/server/Dockerfile -t ghcr.io/mrsauravsahu/ave:0.1.0 .
@@ -57,7 +57,8 @@ USER 1000:1000
 ENV HOME=/home/node
 # TMPDIR: ingest cuts whole masters in there before moving them into the library.
 ENV NODE_ENV=production PORT=3000 TMPDIR=/data/tmp HF_HOME=/data/cache/huggingface \
-    AVE_ACCOUNTS_FILE=/data/ave.json
+    AVE_ACCOUNTS_FILE=/data/ave.json \
+    AVE_SEGMENT_MODEL=/data/cache/models/efficientsam_ti_2025april.onnx
 EXPOSE 3000
 ENTRYPOINT ["tini", "--", "/app/docker-entrypoint.sh"]
 CMD ["node", "src/server/index.js"]
