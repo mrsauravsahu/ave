@@ -286,4 +286,137 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 - Dev server reloads on change (`node --watch`)
 - TODO: Remove orphans
 
+## QA
+
+Issues found by testing `main` (9d93e42 and f8841cb) on 2026-12-31: Linux, headless Chromium at desktop size unless said. P1 loses work or gives wrong output, P2 a feature is broken or misleading, P3 polish and test upkeep. Titles say **regression** where something that worked stopped working.
+
+### Product
+
+#### Preview
+- **P1, regression: The preview of a graded clip can stay black**
+  - Steps: give a main track clip a filter, an adjustment or a layer grade, then open the editor, a few times over. A new crop rebuilds the same drawing surface
+  - Expected: the graded picture
+  - Actual: the preview is black and stays black through stepping and playing. Seen about 1 load in 4 to 1 in 12
+  - Regression: yes, from the 2026-12-24 change that copies each video frame once to the LUT canvas, made before ave moved here
+  - Checked: run in headless Chromium. The first frame upload comes out empty with no error, and every later `texSubImage2D` fails (`LutCanvas.svelte`). Not tried on Safari or a real phone
+- **P2: A flat (not colour recovered) DJI clip turns black in the preview on crop and other edits**
+  - Steps: add such a clip as a source, open it in the editor, apply a crop
+  - Expected: the preview keeps showing the footage
+  - Actual: the preview goes black (user report)
+  - Regression: not known
+  - Checked: not reproduced. Possible causes: the graded preview issue above, or the browser cannot draw the 10-bit HEVC original
+
+#### Layers and transform
+- **P2, regression: Scale turns a layer's box into the frame's shape**
+  - Steps: on a video layer with a wide box, open Transform, Scale and drag
+  - Expected: the box grows or shrinks with the same shape
+  - Actual: width and height take the same percentage, so the picture is cropped
+  - Regression: yes, since crop started giving boxes other shapes. A fix is on branch `fix-layer-scale-aspect`, not merged
+  - Checked: run in browser at phone width
+- **P2, new in #26: Apply to layer for Scale reshapes the other clips**
+  - Steps: two clips of different shapes on a layer, open one's Scale tab, tap Apply to V2
+  - Expected: each clip is scaled and keeps its shape
+  - Actual: the others get the first clip's width and height, so a 9:16 picture becomes a wide strip
+  - Regression: new with Apply to layer (#26)
+  - Checked: run in browser at phone width
+
+#### Timeline
+- **P3, regression: The trim handles are rounded again**
+  - Steps: select a clip in the timeline
+  - Expected: straight bars, as `trim-handles.spec.mjs` asks
+  - Actual: rounded ends
+  - Regression: yes, from the 2026-12-28 crop stage change made before ave moved here, unless the new look is wanted
+  - Checked: run in browser
+- **P3: The README still says a second click goes to the start or end of a clip**
+  - Steps: click a selected clip away from its edges
+  - Expected: as "Timeline behavior" in the README and `needle-edge.spec.mjs` say
+  - Actual: the needle stays where it is
+  - Regression: a deliberate change of 2026-12-28, so the README and the test are stale
+  - Checked: run in browser and read the code
+
+#### Object tracking
+- **P2: Tracking a plain coloured object shrinks the outline**
+  - Steps: track an evenly coloured shape that moves, move it to a new layer, add blur, export
+  - Expected: the blur covers the object to the end
+  - Actual: the outline shrinks to a corner of the object within 4 seconds, and Finer edges does not bring it back
+  - Regression: no
+  - Checked: run on a made-up flat square. A textured patch kept its size. Not tried on real footage
+
+#### Render and export
+- **P2: Subtitles are left out of an export without any warning on some installs**
+  - Steps: export an edit with subtitles on, on a server with melt 7.22 (Ubuntu 24.04)
+  - Expected: subtitles burned in, or an error
+  - Actual: the video renders without them, because this melt has no `subtitle` filter
+  - Regression: no, depends on the melt version
+  - Checked: `render-layers.spec.mjs` fails and `melt -query filters` lists no `subtitle`
+
+#### Projects and clips
+- **P3: A missing project gives a blank page, a missing clip gives working-looking buttons**
+  - Steps: open `/project/does-not-exist`, then `/clip/does-not-exist`
+  - Expected: a message that there is no such thing
+  - Actual: the project page stays blank with a "Project not found" script error; the clip page shows its quick actions
+  - Regression: not known
+  - Checked: run in browser at phone width
+
+#### Setup
+- **P3, regression: The README's Running steps skip the Python packages**
+  - Steps: start the server as "Running" says, then use tracking
+  - Expected: it works
+  - Actual: the server uses the system `python3`, which does not have the packages `uv` installs. The "Python" section says to use `uv run npm start`
+  - Regression: yes, since the move to uv (#23)
+  - Checked: read the README and `lib/tracking.js`
+
+### Tests and CI
+
+#### CI
+- **P2: CI runs no tests**
+  - Steps: open a pull request
+  - Expected: the unit and browser tests run
+  - Actual: only lint and the UI build run, so failing tests reach `main` unseen
+  - Regression: no, CI has never run them
+  - Checked: read `.github/workflows/ci.yml`
+
+#### Browser tests
+- **P3: Six chat and home page tests fail without `AVE_AI_FEATURES=1`**
+  - Steps: `npm test`
+  - Expected: a clean run
+  - Actual: five tests in `chats.spec.mjs` and one in `pages-load.spec.mjs` fail, because the test server does not turn the AI features on
+  - Regression: the tests did not follow the AI features being turned off by default
+  - Checked: run in browser; all pass with the variable set
+- **P3: The clip speed preview test uses a selector that matches three buttons**
+  - Steps: run `clip-speed.spec.mjs`
+  - Expected: passes
+  - Actual: fails, as the timecode now also holds the In and Out buttons
+  - Regression: stale test, the preview itself is right
+  - Checked: run in browser; passes with the selector narrowed
+- **P3: The reference layer editor test matches two video elements**
+  - Steps: run `reference-layers.spec.mjs`
+  - Expected: passes
+  - Actual: fails on a layer that now holds two videos
+  - Regression: stale test, the layer itself behaves
+  - Checked: run in browser; passes with the visible video picked
+- **P3: The connected server test expects no Projects link when no server is connected**
+  - Steps: run `connected-server.spec.mjs`
+  - Expected: passes
+  - Actual: fails, as pages can now be looked at without a server
+  - Regression: stale test after that change
+  - Checked: run in browser
+
+#### Unit tests
+- **P3: Three colour grade unit tests fail on a fresh clone**
+  - Steps: `node --test src/server/lib/grade.test.js`
+  - Expected: passes
+  - Actual: fails until `src/server/scripts/generate-basic-luts.py` has been run
+  - Regression: no
+  - Checked: run both ways
+
+### Not tested
+
+- Safari, a real iPhone or Android phone, and the installed app
+- Real footage, including HDR and flat DJI clips
+- Making subtitles, ingest and moments, which need whisper
+- AI features, which need a local model and MongoDB
+- The Docker image, the Helm chart and a Raspberry Pi
+- Visuals from subtitles, which is not on `main`
+
 Related: [[backlog]], [[README]], [[editor]], [[rendering]], [[genai]], [[pipeline]]
