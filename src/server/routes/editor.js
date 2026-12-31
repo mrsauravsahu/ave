@@ -13,8 +13,9 @@ import { HDR_SATURATION, hasHdrTransfer } from '../lib/hdr-preview.js'
 import { hlgLutPath } from '../lib/hlg-lut.js'
 import { FULL_PICTURE, pictureWindow, zoomOf, zoomTag } from '../lib/clip-zoom.js'
 import { projectPath, runRender, isRunning, orderedVideos } from '../lib/pipeline.js'
+import { bakeCutout, readCutout } from '../lib/cutout.js'
 import { normaliseBackground, normaliseShadow } from '../lib/text-presets.js'
-import { clipFiltersMlt, clipFiltersCrop } from '../lib/clip-filters.js'
+import { clipEffects, clipFiltersMlt, clipFiltersCrop } from '../lib/clip-filters.js'
 import { resolveGrade } from '../lib/grade.js'
 import {
   sourceCropOf,
@@ -166,8 +167,10 @@ export function geometryInsideFrame(geometry, frame) {
  * survive). It is only used where composite would fail, so every edit that
  * renders today keeps rendering through exactly the same path.
  */
-export function trackTransition({ aTrack, bTrack, inFrame, outFrame, geometry, frame }) {
-  if (geometryInsideFrame(geometry, frame)) {
+export function trackTransition({ aTrack, bTrack, inFrame, outFrame, geometry, frame, alpha = false }) {
+  // `composite` drops a picture with its own transparency (a tracked object's
+  // layer); `affine` keeps it.
+  if (!alpha && geometryInsideFrame(geometry, frame)) {
     return [
       `    <transition mlt_service="composite" in="${inFrame}" out="${outFrame}" a_track="${aTrack}" b_track="${bTrack}">`,
       `      <property name="geometry">${geometry}</property>`,
@@ -176,7 +179,7 @@ export function trackTransition({ aTrack, bTrack, inFrame, outFrame, geometry, f
     ]
   }
   return [
-    `    <!-- Outside the frame: composite cannot draw this rectangle, affine can. -->`,
+    `    <!-- composite cannot draw a rectangle outside the frame, or see-through video; affine can. -->`,
     `    <transition mlt_service="affine" in="${inFrame}" out="${outFrame}" a_track="${aTrack}" b_track="${bTrack}">`,
     `      <property name="rect">${geometry}</property>`,
     `    </transition>`,
@@ -1050,7 +1053,7 @@ async function coverSource(
   box,
   sourceCrop = null,
   cropDone = false,
-  { quality = 'standard', luts = [], region = null, stretch = false, cropTag = '' } = {},
+  { quality = 'standard', luts = [], region = null, stretch = false, cropTag = '', alpha = false } = {},
 ) {
   const cacheDir = path.join(projDir, '.ave', 'framed')
   const out = path.join(
@@ -1061,13 +1064,9 @@ async function coverSource(
   if (await freshBake('cover', projDir, src, out, inputPath)) return cachedBake('cover', projDir, src, out)
   mkdirSync(cacheDir, { recursive: true })
   const vf = `${sourceCropFilter(cropDone ? null : sourceCrop)}${lutChain(luts)}${coverFilter(box, region, stretch)}`
-  await bake(
-    'cover',
-    projDir,
-    src,
-    `ffmpeg -y -v error -i "${inputPath}" -filter:v "${vf}" ${bakeArgs(quality)} -pix_fmt yuv420p "${out}"`,
-    out,
-  )
+  // A see-through source has to stay one: H.264 has no transparency.
+  const codec = alpha ? '-c:v ffv1 -level 3 -pix_fmt yuva420p -f matroska' : `${bakeArgs(quality)} -pix_fmt yuv420p`
+  await bake('cover', projDir, src, `ffmpeg -y -v error -i "${inputPath}" -filter:v "${vf}" ${codec} "${out}"`, out)
   return path.relative(projDir, out)
 }
 
@@ -1174,6 +1173,77 @@ async function bakeSpeeds(state, sourcesMeta, projDir, publicDir, quality) {
   state.clips = clips
   // A source only played at another speed is no longer read by the render.
   for (const src of Object.keys(sourcesMeta)) if (!clips.some((c) => c.source === src)) delete sourcesMeta[src]
+}
+
+/**
+ * Clips that show a tracked object alone become ordinary clips of a see-through
+ * file: the clip's stretch, at its speed and the edit's frame rate, with its
+ * blur and outline baked on the object. Everything after this sees a normal
+ * source, one with transparency.
+ */
+async function bakeCutouts(state, sourcesMeta, projDir, publicDir, aspect) {
+  const rateClip = state.clips.find((c) => (c.track ?? 0) === 0) ?? state.clips[0]
+  const { num, den, fps } = sourcesMeta[rateClip.source]
+  const cacheDir = path.join(projDir, '.ave', 'cutout-video')
+  const clips = []
+  for (const clip of state.clips) {
+    if (!clip.cutout) {
+      clips.push(clip)
+      continue
+    }
+    const cutout = readCutout(projDir, clip.cutout.id)
+    if (cutout?.source !== clip.source)
+      throw new Error(`The tracked object on a layer of ${clip.source} is gone: delete that layer and track it again.`)
+    const speed = speedOf(clip)
+    const effects = clipEffects(clip.filters)
+    // The layer's size on the output frame, which the effects are sized by.
+    const frame = outputFrameFor(aspect)
+    const box = layerBox(clip.layout ?? defaultClipLayout(clip.track ?? 1), outputBandFor(aspect))
+    const on = { box, frame: Math.min(frame.width, frame.height) }
+    const hash = createHash('sha1')
+      .update(
+        JSON.stringify([clip.cutout.id, clip.source, clip.inTime, clip.outTime, speed, num, den, effects, on, 'tight']),
+      )
+      .digest('hex')
+      .slice(0, 16)
+    const key = `cutout_${hash}.mkv`
+    const out = path.join(cacheDir, key)
+    const input = path.join(publicDir, clip.source)
+    if (existsSync(out) && statSync(out).mtimeMs >= statSync(input).mtimeMs) cachedBake('cutout', projDir, key, out)
+    else {
+      mkdirSync(cacheDir, { recursive: true })
+      // Into a .part file first, as `bake` does: a cut-off file must not be cached.
+      const part = path.join(cacheDir, `.part-${process.pid}-${key}`)
+      startBake(path.basename(projDir), { kind: 'cutout', source: clip.source, part })
+      try {
+        const span = { start: clip.inTime, end: clip.outTime, speed, rate: `${num}/${den}` }
+        await bakeCutout(input, part, cutout, { ...span, ...effects, on })
+        renameSync(part, out)
+      } finally {
+        rmSync(part, { force: true })
+        endBake(path.basename(projDir))
+      }
+    }
+    sourcesMeta[key] = {
+      ...sourcesMeta[clip.source],
+      num,
+      den,
+      fps,
+      resource: path.relative(projDir, out),
+      alpha: true,
+    }
+    const { cutout: _, speed: _speed, filters = [], ...rest } = clip
+    clips.push({
+      ...rest,
+      source: key,
+      inTime: 0,
+      outTime: (clip.outTime - clip.inTime) / speed,
+      // The effects are on the object already: on the whole picture they would undo it.
+      filters: filters.filter((f) => f?.type !== 'blur' && f?.type !== 'outline'),
+      __asEdited: clip,
+    })
+  }
+  state.clips = clips
 }
 
 /** How many frames a video has at `fps`, read off its video stream (the container can run longer, on its audio). */
@@ -1810,14 +1880,14 @@ async function renderEdit(req, res) {
     meta.height = px.height
   }
 
+  // The edit's own ratio (gear settings) wins; edits saved before that, and
+  // renders with no state, use the project's. A project that has never chosen one
+  // renders at 9:16 — readAspect never returns null, so this is always a real key.
+  const aspect = Object.hasOwn(ASPECTS, state.aspectRatio) ? state.aspectRatio : readAspect(readAve(name))
+  await bakeCutouts(state, sourcesMeta, projDir, publicDir, aspect)
   await bakeSpeeds(state, sourcesMeta, projDir, publicDir, quality)
 
-  // The band (in canvas pixels) that clips render into. A project that has never
-  // chosen a ratio renders at 9:16, the editor's first option and the canvas's
-  // own shape — readAspect never returns null, so `aspect` is always a real key.
-  // The edit's own ratio (gear settings) wins; edits saved before that, and
-  // renders with no state, use the project's.
-  const aspect = Object.hasOwn(ASPECTS, state.aspectRatio) ? state.aspectRatio : readAspect(readAve(name))
+  // The band (in canvas pixels) that clips render into.
   const frame = outputFrameFor(aspect)
   const band = outputBandFor(aspect)
   // Blur and outline are given in px at 1080 lines; this sizes them to the frame.
@@ -1953,6 +2023,7 @@ async function renderEdit(req, res) {
         region: layerRegion(clip, dims.width, dims.height, cover),
         stretch: clipFiltersCrop(clip.filters)?.stretch === true,
         cropTag: `${layerCropTag(clip)}${zoomTag(clip)}`,
+        alpha: meta.alpha,
       })
     } else if (needing && !meta.bakedCrop) {
       const dims = meta.retimed ? retimedDims(meta, band) : meta
@@ -2191,7 +2262,15 @@ async function renderEdit(req, res) {
     const geometry = layerGeometry(rect, frames, Math.round(layerFade(clip) * refFps))
     if (hidden) continue
     overlayTransitions.push(
-      ...trackTransition({ aTrack: 0, bTrack, inFrame: 0, outFrame: tractorOut, geometry, frame }),
+      ...trackTransition({
+        aTrack: 0,
+        bTrack,
+        inFrame: 0,
+        outFrame: tractorOut,
+        geometry,
+        frame,
+        alpha: sourcesMeta[clip.source].alpha,
+      }),
     )
   }
 

@@ -71,6 +71,47 @@ A text overlay may also set `font`, `fontWeight`, `color` (`"#ffd21f"`) and
 `background` (`"#000000"` with `backgroundOpacity`, or `null` for no box). `outline` (px at preview scale, default 3; 0 for none) for thin type over a bright picture.
 `videoVolume` scales only the footage's own sound; `audioClips` (music) keep their level.
 
+## Tracked objects
+
+Follows something through a stretch of a video. The result is a cutout: data the
+editor puts on its own video layer, which shows that object alone, see-through
+everywhere else.
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/api/projects/:name/tracks/select` | `{ source, t, add?, point \| loop, outline? }` — `{ outline }` of what was tapped or circled |
+| POST | `/api/projects/:name/tracks` | `{ source, start, end, seeds: [{ t, outline }] }` — starts a job, `202 { id, state, progress }` |
+| GET | `/api/projects/:name/tracks/:id` | `{ id, state: queued\|running\|done\|failed, progress, cutout?, lost?, track?, error? }` |
+| DELETE | `/api/projects/:name/tracks/:id` | Cancels the job |
+| GET | `/api/projects/:name/tracks/cutouts/:id` | `{ source, seeds, track }` |
+
+`select` outlines the thing at `point` (`[x, y]`) or inside `loop` (a list of
+them) on the frame at second `t`, and adds it to `outline`, or takes it away when
+`add` is false. An outline is rings of `[x, y]` fractions of the upright picture;
+a ring inside another is a hole. The model is EfficientSAM-Ti (Apache-2.0, from
+OpenCV's model zoo), run on the server and fetched to `AVE_SEGMENT_MODEL` on
+first use.
+
+Seeds are selections at a second of the source. The first is tracked backwards
+and forwards from the box around it; each later one restarts the tracker there,
+to correct it. The outline moves and scales with the tracked box. On a stretch of
+up to `AVE_OUTLINE_MAX_SECONDS` (default 10, 0 for never) the selection model then
+looks at every `AVE_OUTLINE_EVERY`th frame (default 5, 1 for every frame) and
+moves the outline's edge onto what it sees there; the job returns those outlines
+as more `seeds`. That is slow on a CPU: about 4 s a frame on four cores. The stretch `start`..`end` is capped at
+`AVE_TRACK_MAX_SECONDS`. Unset, it is 300 s on a machine with 8 or more cores
+and 16 GB or more of memory, and 30 s otherwise. Jobs are held in memory and run
+one at a time; what a finished job tracked is a file in the project's
+`.ave/tracks`, and a clip that keeps it lists its id in `tracking`.
+
+`lost` lists the stretches the tracker knows it lost, where the outline stays
+where it last was. It does not always know: watch the whole stretch.
+
+A clip with `cutout: { id }` renders as that object alone. Its `blur`
+(`{ strength }`) and `outline` (`{ width, color }`) filters then apply to the
+object; on any other clip they blur or frame the whole picture. Both are px at
+1080 lines.
+
 ## Ingest
 
 The distributed pipeline's drop dir and library, surfaced through the same server as

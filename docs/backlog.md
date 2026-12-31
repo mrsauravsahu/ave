@@ -47,7 +47,7 @@ and is not done while its row says **differs** or **unchecked**.
 | Free crop on an overlay layer | differs | the crop preview only draws the main clip | 4.24 |
 | Grade and framing after undo/redo | differs | preview follows the wrong clip | 4.6 |
 | Image overlays | not built | | 4.18 |
-| Object tracking and its effects | not built | | 4.27 |
+| Object tracking and its effects | unchecked | the object goes on its own layer or only its track is kept; blur and outline; not yet tried on a phone | 4.27 |
 | Stabilisation | not built | | 4.31 |
 | Transitions | not built | | 4.28 |
 | Content container and zoom inside it | same | | 4.29 |
@@ -608,8 +608,8 @@ Cutting on the timeline: every element type (clip, layer, reference, text, subti
   - the effect hides, or holds its last box, while the object is out of frame;
   - the render matches the preview (parity row "Object tracking and its effects");
   - the length of video that can be tracked is capped by a setting,
-    `AVE_TRACK_MAX_SECONDS` (default 30, Edits' own limit), since it runs on
-    local hardware; a longer clip asks for an in/out range inside the cap, and
+    `AVE_TRACK_MAX_SECONDS` (30 by default, Edits' own limit, and 300 on a
+    capable machine), since it runs on local hardware; a longer clip asks for an in/out range inside the cap, and
     the message names the cap and the setting;
   - a clip at the default cap, in 4K, tracks on the home server in a time that is
     measured and written down.
@@ -618,6 +618,19 @@ Cutting on the timeline: every element type (clip, layer, reference, text, subti
   locally, when the effect should follow a person's or object's outline. Track on
   the proxy and scale to the master.
 - **Shares work with:** 4.31 (stabilising follows the same motion).
+- **Built (first cut):** Track object on a clip takes a tap or a circled area,
+  outlines it with a local model (EfficientSAM, `scripts/outline.py`), tracks it
+  both ways with OpenCV's CSRT, then either moves the object to its own video
+  layer, see-through everywhere else, or only keeps the tracking data
+  (`lib/cutout.js`, `scripts/track.py`), capped by `AVE_TRACK_MAX_SECONDS`.
+  Blur and outline on that layer act on the object alone.
+- **Not yet:** the outline moves and scales with the tracker but does not turn
+  or change form, and the tracker can slide onto something else without
+  noticing (seen on a walking person passing a signpost);
+  VitTrack, a learned tracker with a confidence score, held one of those cases and
+  is worth a try. Time on the home server is not measured (a 30 s 4K clip took
+  27 s to track and 54 s to bake on a 4-core x86 machine, synthetic footage).
+  Other effects, and several areas at once (blur the copy again for now).
 - **To decide:** which effects come after blur (pixelate, fill, outline,
   highlight, grade only inside or outside the area), one track or several per
   clip, and whether the mask is a box or the object's outline.
@@ -705,6 +718,19 @@ Fonts in `.assets/fonts/` are no longer installed into the system: `src/server/l
 writes `.assets/fonts/.fonts.conf` and `meltFontEnv` sets `FONTCONFIG_FILE`,
 `PANGOCAIRO_BACKEND=fc`, `MLT_REPOSITORY_DENY=libmltqt6`. Rule: nothing outside
 the repo is written to make a font work.
+
+## 4.34 Tracking and outlining run on the GPU (P2) [new]
+- **Ask:** object outlining and tracking use the graphics hardware where the
+  server has it, such as a 1070 Ti or a Mac's Neural Engine. (Saurav, 2026-12-30)
+- **Problem:** the selection model runs through OpenCV on the CPU, about 4 s a
+  frame on four cores, so outlining a 30 s clip frame by frame takes about an hour.
+- **Done when:**
+  - the server uses CUDA or Core ML when it finds it, and the CPU otherwise;
+  - the same outlines come out, and the time per frame is measured on both;
+  - the container image and the capabilities API (10.9) say what a server has.
+- **Approach to evaluate:** ONNX Runtime with its CUDA and Core ML providers for
+  the same EfficientSAM model; SAM 2.1, which carries a mask from frame to frame,
+  if outlines made one frame at a time flicker.
 
 ## 5.1 Subtitles from library clips burn into renders (P1) [R5] -- DONE
 - **Problem:** projects built from library clips get `<name>.srt`; page and

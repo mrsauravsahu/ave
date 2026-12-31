@@ -799,6 +799,65 @@ export interface EditorClip {
   zoom?: ClipZoom
   /** Per-clip filters, in the order they apply. Omitted = none. */
   filters?: ClipFilter[]
+  /** A layer that shows one tracked object alone, see-through everywhere else. */
+  cutout?: { id: string }
+  /** What has been tracked in this clip's footage, kept for later use. Ids for `getCutout`. */
+  tracking?: string[]
+}
+
+/** Rings of [x, y] in fractions of the picture; a ring inside another is a hole. */
+export type Outline = [number, number][][]
+
+/** What was selected on one frame of the footage, at second `t` of it, with the box around it. */
+export interface TrackSeed {
+  t: number
+  x: number
+  y: number
+  w: number
+  h: number
+  outline: Outline
+}
+
+/** One tap or circled area on a frame, added to `outline` or taken away from it. */
+export type SelectStep = { source: string; t: number; add: boolean; outline: Outline } & (
+  | { point: [number, number] }
+  | { loop: [number, number][] }
+)
+
+export interface TrackRequest {
+  source: string
+  start: number
+  end: number
+  seeds: TrackSeed[]
+}
+
+/** What the tracker followed through a stretch of `source`: what a cutout layer shows. */
+export interface Cutout {
+  source: string
+  seeds: TrackSeed[]
+  track: Track
+}
+
+/** What the tracker followed: one [x, y, w, h, found] box per frame, `fps` a second from `start`. */
+export interface Track {
+  start: number
+  fps: number
+  boxes: number[][]
+}
+
+export interface TrackJob {
+  id: string
+  state: 'queued' | 'running' | 'done' | 'failed'
+  progress: number
+  /** The saved cutout's id, once done. */
+  cutout?: string
+  /** The outlines it was cut with, once done: the selections, and on a short clip more from its frames. */
+  seeds?: TrackSeed[]
+  /** Stretches the tracker knows it lost, in source seconds. */
+  lost?: [number, number][]
+  /** The boxes followed, once done. */
+  track?: Track
+  error?: string
 }
 
 /**
@@ -2332,4 +2391,39 @@ export async function freezeFrame(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ source, time, duration }),
   })
+}
+
+const tracksUrl = (project: string, id = '') =>
+  `${base}/${encodeURIComponent(project)}/tracks${id ? `/${encodeURIComponent(id)}` : ''}`
+
+/** The selection after one tap or circle, worked out by the server's model. */
+export async function selectArea(project: string, step: SelectStep, signal?: AbortSignal): Promise<Outline> {
+  const { outline } = await json<{ outline: Outline }>(tracksUrl(project, 'select'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(step),
+    signal,
+  })
+  return outline
+}
+
+export async function getCutout(project: string, id: string): Promise<Cutout> {
+  return json(`${tracksUrl(project, 'cutouts')}/${encodeURIComponent(id)}`)
+}
+
+export async function startTrack(project: string, request: TrackRequest): Promise<TrackJob> {
+  return json(tracksUrl(project), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  })
+}
+
+export async function getTrack(project: string, id: string): Promise<TrackJob> {
+  return json(tracksUrl(project, id))
+}
+
+/** Best effort: the answer is empty, and a job already gone is as good as cancelled. */
+export async function cancelTrack(project: string, id: string): Promise<void> {
+  await fetch(apiUrl(tracksUrl(project, id)), { method: 'DELETE' }).catch(() => {})
 }

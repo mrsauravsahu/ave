@@ -62,6 +62,7 @@
   import Pencil from '@lucide/svelte/icons/pencil'
   import Eye from '@lucide/svelte/icons/eye'
   import EyeOff from '@lucide/svelte/icons/eye-off'
+  import ScanSearch from '@lucide/svelte/icons/scan-search'
   import Link2 from '@lucide/svelte/icons/link-2'
   import Plus from '@lucide/svelte/icons/plus'
   import { expandReferences } from '$lib/reference-layers'
@@ -102,6 +103,8 @@
   import FullscreenButton from '$lib/FullscreenButton.svelte'
   import { aiEnabled } from '$lib/servers.svelte'
   import CropStage from '$lib/CropStage.svelte'
+  import TrackObjectModal from '$lib/TrackObjectModal.svelte'
+  import { cutoutVideo, type CutoutView } from '$lib/cutout'
   import { fitBoxToAspect, cropBoxLayout } from '$lib/layer-box'
   import { boxOffsets, maxBox, nearestRatio, pixelAspect, type Box } from '$lib/crop-box'
   import { containLayout } from '$lib/contain-layout'
@@ -1974,6 +1977,21 @@
     ...upcomingOverlayClips.map((clip) => ({ clip, sourceTime: clip.inTime, upcoming: true })),
   ])
 
+  /** `cutoutVideo` on a layer that is a tracked object, nothing on any other. */
+  function maybeCutout(node: HTMLVideoElement, view: CutoutView | undefined) {
+    let action = view ? cutoutVideo(node, view) : null
+    return {
+      update(next: CutoutView | undefined) {
+        if (!next) {
+          action?.destroy()
+          action = null
+        } else if (action) action.update(next)
+        else action = cutoutVideo(node, next)
+      },
+      destroy: () => action?.destroy(),
+    }
+  }
+
   let overlayVideoMap = $state<Map<string, HTMLVideoElement>>(new Map())
   const isLiveLayer = (id: string) => overlayClips.some((o) => o.clip.id === id)
   function registerOverlayVideo(node: HTMLVideoElement, id: string) {
@@ -2011,7 +2029,8 @@
       if (!el || el.readyState < 1) continue
       const speed = speedOf(clip)
       if (el.playbackRate !== speed) el.playbackRate = speed
-      if (Math.abs(el.currentTime - sourceTime) > 0.15 * Math.max(1, speed)) {
+      // A cutout lies exactly over its footage, where a lag shows as a ghost.
+      if (Math.abs(el.currentTime - sourceTime) > (clip.cutout ? 0.05 : 0.15) * Math.max(1, speed)) {
         el.currentTime = sourceTime
       }
     }
@@ -2086,7 +2105,8 @@
   const coverTrack = $derived.by(() => {
     let top = -1
     for (const { clip } of overlayClips) {
-      if (hiddenTracks.includes(clip.track ?? 0)) continue
+      // A tracked object is see-through around it, so it covers nothing.
+      if (hiddenTracks.includes(clip.track ?? 0) || clip.cutout) continue
       const l = ensureClipLayout(clip)
       const fills = l.x <= 0 && l.y <= 0 && l.x + l.width >= 100 && l.y + l.height >= 100
       if (fills && layerOpacity(clip, assembledTime) >= 1) top = Math.max(top, clip.track ?? 0)
@@ -5415,6 +5435,8 @@
 
   // --- Keyboard shortcuts ---
   function onKeyDown(e: KeyboardEvent) {
+    // The blur dialog handles its own keys; space and arrows are not for the timeline behind it.
+    if (trackClipId) return
     if (e.key === 'Escape' && (syncPick || syncPlan)) {
       e.preventDefault()
       syncPick = null
@@ -6261,6 +6283,70 @@
     // toolbar stays in clip context instead of snapping back to the root.
     if (selectedClipId === clip.id) selectedClipId = before.id
   }
+
+  // --- Track object: what was picked goes on a layer of its own, see-through apart from it ---
+  let trackClipId = $state<string | null>(null)
+  const trackClip = $derived(clips.find((c) => c.id === trackClipId) ?? null)
+
+  /** Note what was tracked on the clip, for later use, and with `toLayer` put the object on its own layer. */
+  function keepTracking(base: api.EditorClip, cutout: string, toLayer: boolean) {
+    if (toLayer) addCutoutLayer(base, cutout)
+    // The same selection tracked again has the same id: listed once.
+    clips = clips.map((c) => (c.id === base.id ? { ...c, tracking: [...new Set([...(c.tracking ?? []), cutout])] } : c))
+  }
+
+  /** The tracked object of `base`, on a new top layer, exactly over it and at the same moment. */
+  function addCutoutLayer(base: api.EditorClip, cutout: string) {
+    const at = clipOffset(clips.indexOf(base))
+    const filters = base.filters?.filter((f) => f.type === 'crop' || f.type === 'lut' || f.type === 'color')
+    const layer: api.EditorClip = {
+      id: `clip-${Date.now()}-object`,
+      source: base.source,
+      inTime: base.inTime,
+      outTime: base.outTime,
+      speed: base.speed,
+      track: Math.max(0, ...videoTracks) + 1,
+      assembledInTime: at,
+      assembledOutTime: at + clipLen(base),
+      // A main clip with a shape of its own sits in a box inside the band: the
+      // object goes in the same box, or it would not land on itself.
+      layout:
+        base.layout ??
+        (base.id === playheadClip?.id
+          ? { x: contentPct.left, y: contentPct.top, width: contentPct.width, height: contentPct.height }
+          : { ...FULL_LAYOUT }),
+      rotate: base.rotate,
+      zoom: base.zoom,
+      ...(filters?.length ? { filters: filters.map((f) => ({ ...f })) } : {}),
+      // The clip under it is heard and captioned already.
+      muted: true,
+      hideSubtitles: true,
+      cutout: { id: cutout },
+    }
+    clips = [...clips, layer]
+    selectedClipId = layer.id
+    clipSheetAnchor = null
+    clipTab = 'effects'
+    clipFilterMenu = 'sheet'
+  }
+
+  // What each cutout layer shows, fetched once.
+  let cutouts = $state<Record<string, api.Cutout>>({})
+  const askedCutouts = new Set<string>()
+  $effect(() => {
+    for (const { cutout } of clips) {
+      if (!cutout || askedCutouts.has(cutout.id)) continue
+      askedCutouts.add(cutout.id)
+      api
+        .getCutout(name, cutout.id)
+        .then((found) => (cutouts = { ...cutouts, [cutout.id]: found }))
+        .catch(() => askedCutouts.delete(cutout.id))
+    }
+  })
+  /** The outline effect's path on each cutout layer, by clip id. */
+  let cutoutLines = $state<Record<string, SVGPathElement | null>>({})
+  // Without `object-view-box` (Safari) a layer's picture is not cropped in the preview.
+  const canViewBox = typeof CSS !== 'undefined' && CSS.supports('object-view-box', 'inset(0)')
 
   /** A clip's blur and outline filters. */
   const blurOf = (clip: api.EditorClip | null) => clip?.filters?.find((f) => f.type === 'blur')
@@ -7261,7 +7347,7 @@
               {@const owner = clips.find((c) => c.id === clip.referenceId) ?? clip}
               {@const selected = selectedClipId === owner.id && !upcoming}
               <div
-                class="absolute overflow-hidden bg-black z-30 group {selected
+                class="absolute overflow-hidden z-30 group {clip.cutout ? '' : 'bg-black'} {selected
                   ? 'ring-2 ring-info'
                   : 'hover:ring-1 hover:ring-info/50'}"
                 class:cursor-move={selected}
@@ -7278,6 +7364,14 @@
               >
                 <video
                   use:registerOverlayVideo={clip.id}
+                  use:maybeCutout={
+                    clip.cutout && {
+                      cutout: cutouts[clip.cutout.id] ?? null,
+                      region: canViewBox ? layerViewCrop(clip, true) : null,
+                      stretch: Boolean(clipCropOf(clip)?.stretch),
+                      line: cutoutLines[clip.id] ?? null,
+                    }
+                  }
                   src={previewUrl(clip.source)}
                   class="w-full h-full {clipCropOf(clip)?.stretch ? 'object-fill' : 'object-cover'}"
                   style="{blurStyle(clip)}{viewBoxStyle(layerViewCrop(clip, true))}{clipRotateOf(owner)
@@ -7293,7 +7387,22 @@
                     if (playingAssembled && !mainWaiting && !upcoming) e.currentTarget.play().catch(() => {})
                   }}
                 ></video>
-                {#if outlineOf(clip)}
+                {#if outlineOf(clip) && clip.cutout}
+                  {@const line = outlineOf(clip) as Extract<api.ClipFilter, { type: 'outline' }>}
+                  <svg
+                    class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                    style={clipRotateOf(owner) ? `transform:rotate(${clipRotateOf(owner)}deg);` : ''}
+                    aria-hidden="true"
+                  >
+                    <path
+                      bind:this={cutoutLines[clip.id]}
+                      fill="none"
+                      stroke="#{line.color}"
+                      stroke-linejoin="round"
+                      style="stroke-width:{(line.width / 10.8).toFixed(3)}cqmin"
+                    />
+                  </svg>
+                {:else if outlineOf(clip)}
                   <div
                     class="pointer-events-none absolute inset-0"
                     style="{outlineStyle(clip)}{clipRotateOf(owner)
@@ -8844,6 +8953,11 @@
               {/each}
             </div>
           {/if}
+          {#if clip.cutout}
+            <p class="mt-3 text-[0.6875rem] leading-snug text-muted-foreground">
+              This layer is one tracked object, so these apply to the object only.
+            </p>
+          {/if}
         {:else if clipTab === 'speed'}
           {@const shown = speedDraft ?? speedOf(clip)}
           <div class="flex flex-wrap gap-1.5">
@@ -10303,6 +10417,22 @@
                 <SlidersHorizontal aria-hidden="true" />
                 <span class="max-w-[62px] truncate text-[0.65625rem] leading-none text-muted-foreground">Adjust</span>
               </button>
+              {#if !selectedClip.reference && !selectedClip.cutout && !isStill(selectedClip)}
+                <button
+                  class="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-foreground hover:bg-muted/50 active:bg-muted disabled:opacity-30 [&>svg]:size-[21px]"
+                  onclick={() => {
+                    if (playingAssembled) togglePlayAssembled()
+                    clipFilterMenu = null
+                    trackClipId = selectedClip!.id
+                  }}
+                  title="Track something that moves"
+                >
+                  <ScanSearch aria-hidden="true" />
+                  <span class="max-w-[62px] truncate text-[0.65625rem] leading-none text-muted-foreground">
+                    Track object
+                  </span>
+                </button>
+              {/if}
               <button
                 class="flex w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-foreground hover:bg-muted/50 active:bg-muted disabled:opacity-30 [&>svg]:size-[21px] {blurOf(
                   selectedClip,
@@ -11264,6 +11394,16 @@
         </div>
       </Dialog.Content>
     </Dialog.Root>
+  {/if}
+
+  {#if trackClip}
+    <TrackObjectModal
+      project={name}
+      clip={trackClip}
+      srcOf={previewUrl}
+      onclose={() => (trackClipId = null)}
+      ondone={(cutout, toLayer) => keepTracking(trackClip!, cutout, toLayer)}
+    />
   {/if}
 
   <!-- Overwrite confirmation modal -->
