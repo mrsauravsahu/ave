@@ -288,7 +288,7 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 
 ## QA
 
-Issues found by testing `main` at 9d93e42 on 2026-12-31: Linux, headless Chromium at desktop size unless said. P1 loses work or gives wrong output, P2 a feature is broken or misleading, P3 polish and test upkeep. Testing is still going on, so more will be added.
+Issues found by testing `main` (9d93e42 and f8841cb) on 2026-12-31: Linux, headless Chromium at desktop size unless said. P1 loses work or gives wrong output, P2 a feature is broken or misleading, P3 polish and test upkeep.
 
 ### Product
 - **P1: The preview of a graded clip can stay black**
@@ -345,6 +345,12 @@ Issues found by testing `main` at 9d93e42 on 2026-12-31: Linux, headless Chromiu
   - Actual: the server uses the system `python3`, which does not have the packages `uv` installs. The "Python" section says to use `uv run npm start`
   - Regression: yes, since the move to uv (#23)
   - Checked: read the README and `lib/tracking.js`
+- **P3: A missing project gives a blank page, a missing clip gives working-looking buttons**
+  - Steps: open `/project/does-not-exist`, then `/clip/does-not-exist`
+  - Expected: a message that there is no such thing
+  - Actual: the project page stays blank with a "Project not found" script error; the clip page shows its quick actions
+  - Regression: not known
+  - Checked: run in browser at phone width
 
 ### Tests and CI
 - **P2: CI runs no tests**
@@ -383,5 +389,14 @@ Issues found by testing `main` at 9d93e42 on 2026-12-31: Linux, headless Chromiu
   - Actual: fails until `src/server/scripts/generate-basic-luts.py` has been run
   - Regression: no
   - Checked: run both ways
+
+### Not tested
+
+- Safari, a real iPhone or Android phone, and the installed app
+- Real footage, including HDR and flat DJI clips
+- Making subtitles, ingest and moments, which need whisper
+- AI features, which need a local model and MongoDB
+- The Docker image, the Helm chart and a Raspberry Pi
+- Visuals from subtitles, which is not on `main`
 
 Related: [[backlog]], [[README]], [[editor]], [[rendering]], [[genai]], [[pipeline]]
