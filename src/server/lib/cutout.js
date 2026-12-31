@@ -61,7 +61,7 @@ export function outlineAt(seeds, t, box) {
 }
 
 /** A grey picture, white inside `rings` (fractions), where a ring within another cuts a hole. */
-export function drawMask(width, height, rings) {
+export function drawMask(width, height, rings, reach = 0) {
   const mask = Buffer.alloc(width * height)
   for (let row = 0; row < height; row++) {
     const y = (row + 0.5) / height
@@ -79,8 +79,38 @@ export function drawMask(width, height, rings) {
       if (to > from) mask.fill(255, row * width + from, row * width + to)
     }
   }
+  if (reach > 0) widen(mask, width, height, rings, reach)
   return mask
 }
+
+/** Grow the white of `mask` by `reach` px: everything that near the edge of a ring. */
+function widen(mask, width, height, rings, reach) {
+  const clip = (v, most) => Math.min(Math.max(v, 0), most)
+  for (const ring of rings) {
+    ring.forEach(([x0, y0], i) => {
+      const [x1, y1] = ring[(i + 1) % ring.length]
+      const ax = x0 * width
+      const ay = y0 * height
+      const dx = x1 * width - ax
+      const dy = y1 * height - ay
+      const length = dx * dx + dy * dy
+      const right = clip(Math.ceil(Math.max(ax, ax + dx) + reach), width)
+      const bottom = clip(Math.ceil(Math.max(ay, ay + dy) + reach), height)
+      for (let row = clip(Math.floor(Math.min(ay, ay + dy) - reach), height); row < bottom; row++) {
+        for (let col = clip(Math.floor(Math.min(ax, ax + dx) - reach), width); col < right; col++) {
+          const px = col + 0.5 - ax
+          const py = row + 0.5 - ay
+          // How far along the edge the nearest point of it is.
+          const k = length ? clip((px * dx + py * dy) / length, 1) : 0
+          if ((px - k * dx) ** 2 + (py - k * dy) ** 2 <= reach * reach) mask[row * width + col] = 255
+        }
+      }
+    })
+  }
+}
+
+/** The blur's `area`, percent of the followed box's short side, as px of the mask. */
+export const reachOf = (area, box, width, height) => ((area ?? 0) / 100) * Math.min(box[2] * width, box[3] * height)
 
 /** The upright size and frame rate of a video. */
 export async function probeVideo(input) {
@@ -189,7 +219,7 @@ export async function bakeCutout(
   input,
   out,
   cutout,
-  { start, end, speed = 1, rate, blur, outline, on },
+  { start, end, speed = 1, rate, blur, area, outline, on },
   { signal } = {},
 ) {
   const video = await probeVideo(input)
@@ -228,7 +258,8 @@ export async function bakeCutout(
         const box = boxAt(cutout.track, t)
         const rings = box ? outlineAt(cutout.seeds, t + 0.5 / cutout.track.fps, box) : []
         frame++
-        if (!proc.stdin.write(drawMask(maskWidth, maskHeight, rings))) return proc.stdin.once('drain', feed)
+        const reach = box ? reachOf(area, box, maskWidth, maskHeight) : 0
+        if (!proc.stdin.write(drawMask(maskWidth, maskHeight, rings, reach))) return proc.stdin.once('drain', feed)
       }
       proc.stdin.end()
     }

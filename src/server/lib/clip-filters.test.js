@@ -22,5 +22,10 @@ test('blur and outline are cleaned and become filters on the clip', () => {
   const mlt = clipFiltersMlt(filters, { px: 2 }).join('\n')
   assert.match(mlt, /avfilter\.gblur[\s\S]*av\.sigma">60</)
   assert.match(mlt, /avfilter\.drawbox[\s\S]*av\.t">12<[\s\S]*0xffffff/)
-  assert.deepEqual(clipEffects([{ type: 'crop', aspectRatio: '1:1' }]), { blur: undefined, outline: undefined })
+  assert.deepEqual(clipEffects([{ type: 'crop', aspectRatio: '1:1' }]), {
+    blur: undefined,
+    area: undefined,
+    outline: undefined,
+  })
+  assert.equal(clipEffects([{ type: 'blur', strength: 30, area: 500 }]).area, 100)
 })

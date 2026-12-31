@@ -113,7 +113,8 @@ one at a time; what a finished job tracked is a file in the project's
 where it last was. It does not always know: watch the whole stretch.
 
 A clip with `cutout: { id }` renders as that object alone. Its `blur`
-(`{ strength }`) and `outline` (`{ width, color }`) filters then apply to the
+(`{ strength, area? }`, `area` widening what is blurred past the outline, as a
+percent of the followed box's short side) and `outline` (`{ width, color }`) filters then apply to the
 object; on any other clip they blur or frame the whole picture. Both are px at
 1080 lines.
 

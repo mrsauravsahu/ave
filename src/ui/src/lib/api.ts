@@ -675,7 +675,8 @@ export type ClipFilter =
   /** The colour sliders, each -100..100; only the moved ones are stored. See $lib/grade. */
   | ({ id?: string; type: 'color' } & ColorAdjust)
   /** Blurs the layer's picture. Px at 1080 lines. */
-  | { id?: string; type: 'blur'; strength: number }
+  /** On a tracked object, `area` widens what is blurred past its outline, percent of its box. */
+  | { id?: string; type: 'blur'; strength: number; area?: number }
   /** A line around the edges of the layer's picture. `color` is rrggbb. */
   | { id?: string; type: 'outline'; width: number; color: string }
   | {
@@ -801,6 +802,8 @@ export interface EditorClip {
   filters?: ClipFilter[]
   /** A layer that shows one tracked object alone, see-through everywhere else. */
   cutout?: { id: string }
+  /** Where a layer made by tracking came from: the clip it was tracked on, and the track's id. */
+  origin?: { kind: 'tracking'; clip: string; tracking: string }
   /** What has been tracked in this clip's footage, kept for later use. Ids for `getCutout`. */
   tracking?: string[]
 }
