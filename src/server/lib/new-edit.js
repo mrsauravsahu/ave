@@ -10,6 +10,7 @@ const CONTENT_KEYS = [
   'audioClips',
   'hiddenTracks',
   'layerNames',
+  'layerGrades',
   'renderIn',
   'renderOut',
 ]
@@ -45,6 +46,7 @@ function contentOf(state) {
 /** The draft nobody has touched: every clip a whole video as the server laid it out. */
 const isSeed = (draft) =>
   !['textOverlays', 'shapes', 'audioClips'].some((k) => draft[k]?.length) &&
+  !Object.keys(draft.layerGrades ?? {}).length &&
   (draft.clips ?? []).every(
     (c, i) => c.id === `clip-${i}` && c.inTime === 0 && !c.track && !c.gapBefore && !c.filters && !c.layout && !c.speed,
   ) &&

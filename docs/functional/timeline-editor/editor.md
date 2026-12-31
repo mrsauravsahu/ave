@@ -19,8 +19,9 @@ why, so changes keep it consistent.
 
 - **Names**: `layerNames` in the edit, keyed by kind and zero-based number
   (`video:1` = V2, `text:0`, `shape:0`). The number or icon left of a row opens the
-  layer's panel (name; for video, Cut out silences). Swapping or inserting video
+  layer's panel (name; for video, Grade layer and Cut out silences). Swapping or inserting video
   layers renumbers the keys, and a layer that no longer exists loses its name.
+  `layerGrades` (a grade for a whole video layer, [[clip-filters]]) follows the same rules.
 
 ## Edits on the timeline
 

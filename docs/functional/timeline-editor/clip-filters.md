@@ -44,7 +44,21 @@ the rest after it. The editor preview computes the same cube in the browser
 (`src/ui/src/lib/grade.ts`); `grade.test.mjs` holds the two together, so change both
 and bump `GRADE_VERSION`.
 
-There is no edit-wide grade: a clip with neither renders exactly as its source
+### A whole layer
+
+`layerGrades` in the edit grades a video layer: `lut` and `color` filters keyed by
+zero-based track, e.g. `{ "1": [{ "type": "color", "saturation": -20 }] }` for V2.
+**Grade layer** in the layer's panel sets it. `withLayerGrade`
+(`src/server/lib/layer-grade.js`, `src/ui/src/lib/layer-grade.ts`) puts it on each
+clip of the layer before references are expanded, so a reference shows it too.
+
+- A clip's own `lut` or `color` replaces the layer's whole grade; they never stack.
+- So that the grade reaches every clip, Grade layer removes the `lut` and `color` of
+  the clips on the layer, and asks first when any has one. Crops and effects stay.
+- The grade stays with its layer: it follows a reorder, goes when the layer is
+  deleted, and a clip moved to another layer takes that layer's grade.
+
+There is no edit-wide grade: a clip with neither, on a layer with none, renders exactly as its source
 looks. An HDR source is converted to BT.709 ahead of a grade, and only then
 (docs/functional/render-and-export/rendering.md).
 

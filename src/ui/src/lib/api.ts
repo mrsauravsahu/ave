@@ -1049,6 +1049,8 @@ export interface EditorState {
   defaultFontItalic?: boolean
   /** Names given to layers, keyed by kind and zero-based number: "video:1", "text:0", "shape:0". Omitted = none. */
   layerNames?: Record<string, string>
+  /** Grades of whole video layers: `lut` and `color` filters by zero-based track. A clip's own grade wins. Omitted = none. */
+  layerGrades?: Record<string, ClipFilter[]>
   /** Render only from this second of the timeline (may be before 0 when an overlay hangs there). Omitted = the earliest start. */
   renderIn?: number
   /** Render only up to this second. Omitted = the end of the timeline. */
