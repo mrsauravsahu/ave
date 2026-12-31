@@ -151,6 +151,16 @@ The genai service runs standalone with no dependencies, so it keeps its own copy
 of the ratio list (`CROP_RATIOS`) rather than importing the server's. Keep the two
 in step by hand.
 
+## Applying a setting to the whole layer
+
+**Apply to V1** in the clip sheet copies the open tab's setting (Zoom, Scale,
+Rotation, Position, Crop or Effects) to every other clip on the layer
+(`src/ui/src/lib/layer-settings.ts`). It is a copy made once: the clips stay separate
+and a clip added later does not get it. It asks first when a clip has a value of its
+own that would be replaced. Scale keeps each clip's centre and Position keeps its size;
+a crop on V2 and up refits each clip's box to its own picture. Speed is left out: it
+changes how long clips are, so a layer's clips could run into each other.
+
 ## Rotation and placement are not filters
 
 A clip's `rotate` (degrees) and `layout` (percent of the band) sit on the clip
