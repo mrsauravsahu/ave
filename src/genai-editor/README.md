@@ -41,6 +41,24 @@ The saved edit is the interesting one. It is a complete editor document —
 under **Edits** (`GET /ave-edits`). The prompt is carried with the edit so it
 survives reloads and re-saves, and the project page and editor both show it.
 
+## Visuals from a transcript
+
+```bash
+bin/genai-editor <project> --visuals                          # first transcribed source, first 60 s
+bin/genai-editor <project> --visuals "only the numbers" --source ride.mp4 --max-seconds 30
+bin/genai-editor <project> --visuals --plan                   # scenes only, no render
+```
+
+The source needs subtitles. The model follows `skills/hyperframes/SKILL.md` and
+picks scenes (title, keyword, list, stat) by transcript line; `visuals.js` draws
+them, [HyperFrames](https://github.com/heygen-com/hyperframes) renders them and
+ffmpeg lays them over the footage. Everything lands in the project's
+`.ave/visuals/<source>/`: `scenes.json`, `composition/`, `overlay.mov`
+(see-through) and `preview.mp4`. Nothing is added to the edit.
+
+The first render downloads HyperFrames (through `npx`) and a headless Chrome.
+It needs Node 22.19+ and ffmpeg.
+
 ## The method is a skill
 
 The editing approach is the `video-editing` skill — `affaan-m/ecc@video-editing`,
