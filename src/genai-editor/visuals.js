@@ -205,9 +205,7 @@ export async function makeVisuals(project, { source, instruction, model, maxSeco
   const lines = phrases(loadWords(project, video), { maxSeconds: 6 }).filter((l) => l.start < limit)
   if (!lines.length) throw new Error(`the transcript of ${video} says nothing in the first ${limit} s`)
 
-  const transcript = lines
-    .map((l, i) => `${i + 1} [${l.start.toFixed(1)} - ${l.end.toFixed(1)}] ${l.text}`)
-    .join('\n')
+  const transcript = lines.map((l, i) => `${i + 1} [${l.start.toFixed(1)} - ${l.end.toFixed(1)}] ${l.text}`).join('\n')
   const request = instruction ? `Request: ${instruction}\n\n` : ''
   const reply = await ask({
     model,
