@@ -17,6 +17,22 @@ OpenAI-compatible endpoint: local MLX (`mlx-lm.server`), Ollama
 (`/v1/chat/completions`), LM Studio, vLLM, or the real OpenAI API. Chats are
 persisted per project in a local **MongoDB** container.
 
+### Hosted models
+
+A model server counts as local only when its address is visibly yours:
+loopback, a private or Tailscale address, a name with no dot (a container or
+Kubernetes service), or a `.local`, `.internal` or `.svc` name. Name any other
+server of yours in `AVE_LOCAL_MODEL_HOSTS`. Everything else is hosted, as are
+Ollama's `-cloud` models and the opencode backend.
+
+A hosted model is sent the timeline's subtitles (what the editor's `.srt` export
+holds), fixed instructions and your request. It gets no frames, file names,
+sources, durations or library. So it can answer from the subtitles and cut or
+reorder the timeline, and it needs clips with subtitles on the timeline. Layers,
+text and music stay where they were on a change; a new edit leaves layers and
+text out. Looking at footage, `--chat`, model-planned reels, choosing a clip's
+account and clip categories need a local model.
+
 ## Jobs
 
 | Job | Command | Writes |

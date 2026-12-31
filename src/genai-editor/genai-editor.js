@@ -15,7 +15,8 @@
 import { copyFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { putClips, saveEdit } from './ave.js'
-import { chat } from './backend.js'
+import { chat, isHostedModel } from './backend.js'
+import { runHosted } from './hosted.js'
 import { buildSceneIndex, sceneBlock } from './scenes.js'
 import { detectBeats } from './beats.js'
 import { loadWords, phraseLines, phrases, tidyCuts } from './sentences.js'
@@ -984,6 +985,7 @@ export async function proposeSavedEdit(
  */
 export async function runRequest(project, instruction, opts = {}) {
   const { model = DEFAULT_MODEL(), signal } = opts
+  if (isHostedModel(model)) return runHosted(project, instruction, { ...opts, model })
   const intent = enhanceWanted(opts.enhance)
     ? await readIntent(project, instruction, { model, signal, music: locateMusic(project) })
     : { intent: 'change', needsFootage: false }
@@ -992,7 +994,10 @@ export async function runRequest(project, instruction, opts = {}) {
   // operator has to understand: it says needsFootage when the cut has to be
   // chosen by what is on screen. `vision` passed in still wins either way, so
   // --vision and --no-vision stay explicit overrides.
-  const vision = opts.vision === undefined ? intent.needsFootage === true : opts.vision === true
+  // Frames go to the vision server, which may be someone else's when the text model is not.
+  const vision =
+    (opts.vision === undefined ? intent.needsFootage === true : opts.vision === true) &&
+    !isHostedModel(model, { images: true })
   if (intent.intent === 'create') {
     return {
       kind: 'create',
@@ -1065,6 +1070,9 @@ export async function createSavedEdit(
     intentRead = false,
   } = {},
 ) {
+  if (isHostedModel(model)) {
+    return runHosted(project, instruction, { model, mode: 'create', save, maxSeconds, signal })
+  }
   // Intent first: a question is answered and nothing is planned or saved.
   if (enhanceWanted(enhance) && !intentRead) {
     const intent = await readIntent(project, instruction, { model, signal, music: locateMusic(project) })
@@ -1147,6 +1155,9 @@ export async function editProject(
   instruction,
   { model = DEFAULT_MODEL(), apply = true, maxSeconds, library, signal, enhance, intentRead = false } = {},
 ) {
+  if (isHostedModel(model)) {
+    return runHosted(project, instruction, { model, mode: 'change', apply, maxSeconds, signal })
+  }
   // A question ("why does this look flat?", "no editor change, ...") gets an
   // answer and leaves the timeline exactly as it is.
   if (enhanceWanted(enhance) && !intentRead) {

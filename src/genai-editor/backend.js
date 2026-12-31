@@ -15,8 +15,13 @@
 // mlx_lm.server is text-only, so requests carrying frames can go to their own
 // server (src/server/scripts/vision-server.sh): set AVE_VISION_BASE_URL, and AVE_VISION_MODEL
 // when that server names the model differently.
+//
+// A hosted model (locality.js) gets the timeline's subtitles, fixed
+// instructions and the operator's request, nothing else. chat() refuses one;
+// chatTranscriptOnly() is the only way to reach it.
 
 import OpenAI from 'openai'
+import { isHosted } from './locality.js'
 import * as opencode from './opencode.js'
 
 const debug = () => /^(1|true|yes)$/i.test(process.env.GENAI_DEBUG ?? '')
@@ -53,6 +58,25 @@ function visionBaseUrl() {
 }
 
 const timeoutMs = () => Number(process.env.GENAI_TIMEOUT_MS) || 30 * 60 * 1000
+
+/** Where a request would go, and under which model name. */
+function target(model, hasImages) {
+  const vision = Boolean(visionBaseUrl()) && hasImages
+  return {
+    vision,
+    url: vision ? visionBaseUrl() : baseUrl(),
+    model: vision ? process.env.AVE_VISION_MODEL || model : model,
+  }
+}
+
+/**
+ * Whether this model, asked in text (or with frames), is someone else's. The
+ * opencode server is always treated so: it passes the prompt on to whichever
+ * provider the model names, which cannot be checked from here.
+ */
+export function isHostedModel(model, { images = false } = {}) {
+  return !isOpenAiBackend() || isHosted(target(model, images))
+}
 
 /** A line the server's job record shows as the run's progress. */
 export function progress(text) {
@@ -202,7 +226,35 @@ const JSON_ONLY =
   'You have no tools and cannot open files or look anything up: everything you need is above. ' +
   'Reply with only the JSON object, starting with { and ending with }, and no prose before or after it.'
 
-export async function chat({
+/** A call that may carry project data: transcripts, frames, names, tool results. */
+export async function chat(request) {
+  const images = request.messages.some((m) => m.images?.length)
+  if (isHostedModel(request.model, { images })) {
+    throw new Error(
+      'this model is hosted, so ave sends it only the subtitles of the timeline. This step needs a local model.',
+    )
+  }
+  return send(request)
+}
+
+/**
+ * The one call a hosted model gets. The messages are built here from exactly
+ * these three strings, so nothing else about the project can ride along.
+ */
+export function chatTranscriptOnly({ model, instructions, transcript, request, schema, signal, label }) {
+  return send({
+    model,
+    messages: [
+      { role: 'system', content: instructions },
+      { role: 'user', content: `Subtitles of the timeline (.srt):\n${transcript}\nRequest: ${request}` },
+    ],
+    schema,
+    signal,
+    label,
+  })
+}
+
+async function send({
   model,
   messages,
   schema,
@@ -218,12 +270,11 @@ export async function chat({
   }
 
   const hasImages = messages.some((m) => m.images?.length)
-  const vision = Boolean(visionBaseUrl()) && hasImages
-  const url = vision ? visionBaseUrl() : baseUrl()
+  const { vision, url, model: name } = target(model, hasImages)
   const api = client(url)
 
   const body = {
-    model: vision ? process.env.AVE_VISION_MODEL || model : model,
+    model: name,
     messages: normalizeMessages(messages),
     temperature,
     stream: false,
