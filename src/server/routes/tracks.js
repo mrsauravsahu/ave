@@ -4,7 +4,7 @@ import { Router } from 'express'
 import { readCutout } from '../lib/cutout.js'
 import { projectPath } from '../lib/pipeline.js'
 import { selectArea } from '../lib/selection.js'
-import { cancelTrackJob, createTrackJob, getTrackJob } from '../lib/track-jobs.js'
+import { cancelTrackJob, createRefineJob, createTrackJob, getTrackJob } from '../lib/track-jobs.js'
 import { readRequest, readSelection } from '../lib/track-request.js'
 
 const router = Router({ mergeParams: true })
@@ -15,6 +15,16 @@ router.post('/', (req, res) => {
   const request = readRequest(req.body, path.join(projDir, 'public'))
   if (request.error) return res.status(400).json({ error: request.error })
   res.status(202).json(createTrackJob(req.params.name, request))
+})
+
+router.post('/refine', (req, res) => {
+  const projDir = projectPath(req.params.name)
+  const cutout = readCutout(projDir, req.body?.cutout)
+  if (!cutout) return res.status(404).json({ error: 'Cutout not found' })
+  if (cutout.refined) return res.status(400).json({ error: 'That outline is the finer one already' })
+  if (!existsSync(path.join(projDir, 'public', cutout.source)))
+    return res.status(404).json({ error: 'The footage it was tracked in is gone' })
+  res.status(202).json(createRefineJob(req.params.name, cutout))
 })
 
 router.post('/select', async (req, res) => {

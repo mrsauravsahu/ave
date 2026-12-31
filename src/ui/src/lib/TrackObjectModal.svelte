@@ -15,7 +15,8 @@
    * the selection until it is right. The server then tracks it, filling a bar,
    * and the footage plays here with the outline on it. The user then moves the
    * object to a layer of its own, or only keeps the tracking data for later;
-   * Cancel does neither. Nothing is applied to the picture here. Where the
+   * Cancel does neither. From there the outline can also be made finer, which
+   * runs in the background and opens here again with `review` once done. Nothing is applied to the picture here. Where the
    * outline slid off, selecting again from that moment fixes it.
    */
   import * as api from '$lib/api'
@@ -30,9 +31,21 @@
     onclose: () => void
     /** Keep what was tracked, saved as `cutout`, and with `toLayer` put the object on its own layer. */
     ondone: (cutout: string, toLayer: boolean) => void
+    /** Make the outline of `cutout` finer in the background; `seeds` are what was selected. */
+    onrefine: (cutout: string, seeds: api.TrackSeed[]) => void
+    /** True while a finer pass is running already. */
+    refining?: boolean
+    /** A finished finer result to look at, in place of selecting. */
+    review?: {
+      cutout: string
+      track: api.Track
+      drawn: api.TrackSeed[]
+      seeds: api.TrackSeed[]
+      lost: [number, number][]
+    }
   }
 
-  let { project, clip, srcOf, onclose, ondone }: Props = $props()
+  let { project, clip, srcOf, onclose, ondone, onrefine, refining = false, review }: Props = $props()
 
   // The modal works on the clip as it was when opened.
   // svelte-ignore state_referenced_locally
@@ -46,9 +59,13 @@
   // svelte-ignore state_referenced_locally
   const strip = api.publicFileFilmChunkUrl(project, footage, start + step / 2, step, FRAMES)
 
-  let seeds = $state<api.TrackSeed[]>([])
+  // svelte-ignore state_referenced_locally
+  let seeds = $state<api.TrackSeed[]>(review?.seeds ?? [])
   // The saved cutout being checked; '' while selecting.
-  let cutout = $state('')
+  // svelte-ignore state_referenced_locally
+  let cutout = $state(review?.cutout ?? '')
+  // svelte-ignore state_referenced_locally
+  const finer = review?.cutout
   // Each tap or circle makes a new selection, on the frame it was made on.
   let history = $state<{ t: number; outline: api.Outline }[]>([])
   let at = $state(-1)
@@ -63,12 +80,15 @@
   let tracking = $state<AbortController | null>(null)
   const working = $derived(tracking !== null)
   // What the result on screen followed, and the outlines it was cut with.
-  let followed = $state<api.Track | null>(null)
-  let drawn = $state<api.TrackSeed[]>([])
+  // svelte-ignore state_referenced_locally
+  let followed = $state<api.Track | null>(review?.track ?? null)
+  // svelte-ignore state_referenced_locally
+  let drawn = $state<api.TrackSeed[]>(review?.drawn ?? [])
   // The result plays by itself until the user pauses it.
   let autoplay = true
   let error = $state('')
-  let lost = $state<[number, number][]>([])
+  // svelte-ignore state_referenced_locally
+  let lost = $state<[number, number][]>(review?.lost ?? [])
   let closed = false
   const span = Math.max(end - start, 0.001)
   const share = (t: number) => Math.min(Math.max((t - start) / span, 0), 1) * 100
@@ -243,6 +263,11 @@
     cutout = ''
   }
 
+  function refine() {
+    onrefine(cutout, $state.snapshot(seeds))
+    close()
+  }
+
   function close() {
     closed = true
     tracking?.abort()
@@ -271,7 +296,9 @@
       <Dialog.Title class="text-base font-semibold">Track object</Dialog.Title>
     </div>
     <p class="text-xs text-white/60">
-      {#if cutout}
+      {#if cutout && cutout === finer}
+        This is the finer outline. Watch the whole clip, then choose what to do with it.
+      {:else if cutout}
         Watch the whole clip. The outline can slide onto something else without saying so; where it does, pause and fix
         it from there.
       {:else if selected.length}
@@ -474,9 +501,21 @@
             Move to new layer
           </button>
         </div>
-        <Button variant="ghost" class="h-11 self-center rounded-full px-6 text-base" onclick={fix}>
-          Fix from here
-        </Button>
+        <div class="flex justify-center gap-2">
+          {#if cutout !== finer}
+            <Button variant="ghost" class="h-11 rounded-full px-5 text-base" onclick={refine} disabled={refining}>
+              Finer edges
+            </Button>
+          {/if}
+          <Button variant="ghost" class="h-11 rounded-full px-5 text-base" onclick={fix}>Fix from here</Button>
+        </div>
+        {#if cutout !== finer}
+          <p class="text-center text-[0.6875rem] text-white/50">
+            {refining
+              ? 'Another finer pass is running.'
+              : 'Finer edges saves this tracking, runs in the background and asks you when it is ready.'}
+          </p>
+        {/if}
       </div>
     {/if}
   </Dialog.Content>

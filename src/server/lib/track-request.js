@@ -14,12 +14,7 @@ const capable = () => {
 /** The longest stretch one job may track, seconds: longer where the machine can take it. */
 export const maxSeconds = () => Number(process.env.AVE_TRACK_MAX_SECONDS) || (capable() ? 300 : 30)
 
-/**
- * Stretches up to this long are outlined again frame by frame after tracking; 0
- * turns that off.
- */
-export const outlineMaxSeconds = () => Number(process.env.AVE_OUTLINE_MAX_SECONDS || 10)
-/** Which frames: every Nth. 1 is every frame, and five times as slow as 5. */
+/** The finer pass outlines every Nth frame. 1 is every frame, and five times as slow as 5. */
 export const outlineEvery = () => Math.max(Math.round(Number(process.env.AVE_OUTLINE_EVERY) || 5), 1)
 
 export const VIDEO_RE = /\.(mp4|mov|avi|mkv|webm)$/i

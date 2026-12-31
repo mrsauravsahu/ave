@@ -104,6 +104,7 @@
   import { aiEnabled } from '$lib/servers.svelte'
   import CropStage from '$lib/CropStage.svelte'
   import TrackObjectModal from '$lib/TrackObjectModal.svelte'
+  import FinerTracking, { type Finer } from '$lib/FinerTracking.svelte'
   import { cutoutVideo, type CutoutView } from '$lib/cutout'
   import { fitBoxToAspect, cropBoxLayout } from '$lib/layer-box'
   import { boxOffsets, maxBox, nearestRatio, pixelAspect, type Box } from '$lib/crop-box'
@@ -6288,11 +6289,57 @@
   let trackClipId = $state<string | null>(null)
   const trackClip = $derived(clips.find((c) => c.id === trackClipId) ?? null)
 
-  /** Note what was tracked on the clip, for later use, and with `toLayer` put the object on its own layer. */
-  function keepTracking(base: api.EditorClip, cutout: string, toLayer: boolean) {
+  let finerTracking = $state<ReturnType<typeof FinerTracking> | null>(null)
+  let refining = $state(false)
+  // A finished finer outline, open in the dialog.
+  let finerReview = $state<{
+    quick: string
+    cutout: string
+    track: api.Track
+    drawn: api.TrackSeed[]
+    seeds: api.TrackSeed[]
+    lost: [number, number][]
+  } | null>(null)
+
+  async function reviewFiner(finer: Finer & { cutout: string }) {
+    try {
+      const made = await api.getCutout(name, finer.cutout)
+      // The clip it was tracked on: the one that kept the quick tracking, else one of the same footage.
+      const base =
+        clips.find((c) => !c.cutout && c.tracking?.includes(finer.quick)) ??
+        clips.find((c) => !c.cutout && c.source === made.source)
+      if (!base) throw new Error('The clip it was tracked on is gone')
+      finerReview = {
+        quick: finer.quick,
+        cutout: finer.cutout,
+        track: made.track,
+        drawn: made.seeds,
+        seeds: finer.seeds,
+        lost: finer.lost ?? [],
+      }
+      trackClipId = base.id
+    } catch (e) {
+      alert(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  function closeTracking() {
+    trackClipId = null
+    finerReview = null
+  }
+
+  /**
+   * Note what was tracked on the clip, for later use, and with `toLayer` put the
+   * object on its own layer. A finer outline takes the place of the quick one.
+   */
+  function keepTracking(base: api.EditorClip, cutout: string, toLayer: boolean, replaces?: string) {
     if (toLayer) addCutoutLayer(base, cutout)
     // The same selection tracked again has the same id: listed once.
-    clips = clips.map((c) => (c.id === base.id ? { ...c, tracking: [...new Set([...(c.tracking ?? []), cutout])] } : c))
+    clips = clips.map((c) => {
+      if (c.id !== base.id) return c
+      const kept = (c.tracking ?? []).filter((id) => id !== replaces)
+      return { ...c, tracking: [...new Set([...kept, cutout])] }
+    })
   }
 
   /** The tracked object of `base`, on a new top layer, exactly over it and at the same moment. */
@@ -11396,13 +11443,25 @@
     </Dialog.Root>
   {/if}
 
+  {#key name}
+    <FinerTracking bind:this={finerTracking} bind:busy={refining} project={name} onreview={reviewFiner} />
+  {/key}
   {#if trackClip}
     <TrackObjectModal
       project={name}
       clip={trackClip}
       srcOf={previewUrl}
-      onclose={() => (trackClipId = null)}
-      ondone={(cutout, toLayer) => keepTracking(trackClip!, cutout, toLayer)}
+      onclose={closeTracking}
+      ondone={(cutout, toLayer) => {
+        keepTracking(trackClip!, cutout, toLayer, finerReview?.quick)
+        if (finerReview) finerTracking?.clear()
+      }}
+      onrefine={(cutout, seeds) => {
+        keepTracking(trackClip!, cutout, false)
+        finerTracking?.start(cutout, seeds)
+      }}
+      {refining}
+      review={finerReview ?? undefined}
     />
   {/if}
 
