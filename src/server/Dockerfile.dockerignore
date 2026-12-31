@@ -1,6 +1,8 @@
 # Allowlist: media, .envrc, .ave.json and local LUTs/fonts must never reach an image.
 *
 !.assets/templates
+!pyproject.toml
+!uv.lock
 !src/server
 !src/genai-editor
 !src/project-tasks

@@ -23,6 +23,9 @@ docs/**/*.html
 /.tests/results
 __pycache__/
 
+# Python packages, installed by `uv sync`
+/.venv/
+
 # LUT library: its own git repo (mrsauravsahu/withsahu-editing), Film-Luts as its submodule.
 /.assets/luts/
 

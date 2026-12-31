@@ -79,7 +79,7 @@ def read_frames(path, start, length, fps, width, height):
 def follow(frames, indexes, box, on_frame):
     """Track `box` from the frame at indexes[0] through the rest of them."""
     if not hasattr(cv2, "TrackerCSRT_create"):
-        fail("this OpenCV has no trackers: pip install opencv-contrib-python-headless")
+        fail("this OpenCV has no trackers: run `uv sync`, then start the server with `uv run`")
     tracker = cv2.TrackerCSRT_create()
     tracker.init(cv2.imdecode(frames[indexes[0]], cv2.IMREAD_COLOR), box)
     found = {indexes[0]: (box, 1)}

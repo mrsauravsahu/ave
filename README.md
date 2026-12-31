@@ -84,8 +84,25 @@ git clone https://github.com/<owner>/<repo>.git .assets/luts/<repo>
 ```
 
 Clone the first one before adding packs: it needs `.assets/luts/` to be empty.
-`python3 src/server/scripts/generate-basic-luts.py` writes a few everyday grades to
+`uv run python3 src/server/scripts/generate-basic-luts.py` writes a few everyday grades to
 `.assets/luts/basics/`. An edit whose LUT is not installed renders ungraded.
+
+## Python
+
+asdf installs every language tool at the versions in `.tool-versions`, uv among them,
+and uv installs the Python packages listed in `pyproject.toml` into `.venv/`:
+
+```bash
+asdf plugin add python
+asdf plugin add nodejs
+asdf plugin add uv
+asdf install
+uv sync
+uv run npm start   # start the server this way, so its python3 and yt-dlp are the ones in .venv
+```
+
+Add a package with `uv add <name>`, and commit `pyproject.toml` with `uv.lock`. yt-dlp
+breaks when sites change: update it with `uv lock --upgrade-package yt-dlp`.
 
 ## Ingest
 
@@ -142,10 +159,9 @@ Start at [docs/README.md](docs/README.md).
 
 ## Dependencies
 
-FFmpeg, Python + Whisper, Node.js + npm, `melt` (MLT). Tracking an area also needs
-OpenCV's contrib trackers for the `python3` the server runs
-(`pip install opencv-contrib-python-headless`). Tapping or circling something to
-track also uses a 48 MB selection model, which the server fetches the first time. The AI features
+FFmpeg, Python + Whisper, Node.js + npm, `melt` (MLT). Tracking an area also uses
+OpenCV's contrib trackers, which `uv sync` installs ([Python](#python)). Tapping or
+circling something to track also uses a 48 MB selection model, which the server fetches the first time. The AI features
 also need a local model (Ollama on :11434, or MLX on `MLX_BASE_URL`) and MongoDB.
 
 ## License

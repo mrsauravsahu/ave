@@ -177,7 +177,7 @@ Whisper can return a line once when it was said twice within a stretch, with no 
 where the repeat was. `src/server/scripts/subtitle_spans.py` transcribes every voiced part
 with no words again on its own (0.5 s or more; `fill_holes`). A segment is thrown away
 as noise only when Whisper doubts both that it is speech and its words. Transcripts made
-before 2026-12-28 need Retry subtitles. Test: `python3 src/server/scripts/test_subtitle_spans.py`.
+before 2026-12-28 need Retry subtitles. Test: `uv run python3 src/server/scripts/test_subtitle_spans.py`.
 
 ## Resetting subtitles
 
