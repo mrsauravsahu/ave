@@ -183,6 +183,8 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 - TODO: Drives every editor action
 - TODO: Cuts a reel from speech alone
 - TODO: Long recordings keep screencast layer
+- TODO: Illustrations from a local model or Claude Code
+- TODO: Reels from a finished long-form video
 
 ### Render and export
 - Gear icon in the editor opens edit settings (aspect ratio, content container, quality); they are saved in the edit JSON, so each edit exports at its own ratio and quality
@@ -236,6 +238,9 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 - TODO: Mobile: close a single gap (4.9)
 - TODO: Desktop: editor layout still stacks vertically (4.17)
 
+### Parity: human and agent
+- TODO: Agent can do every editor action a person can (7.7)
+
 ### Performance
 - TODO: Verbatim transcription fast enough
 - Proxies that scrub well (editor, per project)
@@ -261,6 +266,7 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 ### Security and privacy
 - Self-hosted on your own hardware: no hosted service, no login, for a network you trust
 - Local models (Ollama, MLX)
+- TODO: Hosted models get only the transcript, from the timeline's exported subtitles
 - TODO: HTTPS for the phone
 
 ### Accessibility

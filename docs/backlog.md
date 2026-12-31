@@ -28,8 +28,9 @@ editor interaction audit, BUG-n from the old bug list) so nothing is lost.
 
 ## Parity
 
-Two promises that cut across every epic: the render looks like the preview, and
-the phone can do what the desktop can. These tables show where each stands. The
+Three promises that cut across every epic: the render looks like the preview,
+the phone can do what the desktop can, and an AI agent can do what a person can
+in the editor. These tables show where each stands. The
 rows come from the stories below, not from a fresh test; a feature with no row
 has not been checked.
 
@@ -63,6 +64,15 @@ and is not done while its row says **differs** or **unchecked**.
 | Close a single gap | differs | same | needs a right-click | 4.33 |
 | Reorder timeline clips | unchecked | unchecked | browser drag only, likely fails on a phone | 4.32 |
 | Editor layout | same | differs | desktop still stacks vertically | 4.17 |
+
+### Human and agent
+
+| Editor action | Agent | Gap | Story |
+|---|---|---|---|
+| Plan, change or save a whole edit | unchecked | has tools for it; not compared with what a person can do | 7.7 |
+| Split and trim | not built | no tool of its own | 7.7 |
+| Add, edit or remove one text | not built | no tool of its own | 7.7 |
+| Seek and render | not built | no tool of its own | 7.7 |
 
 ---
 
@@ -930,6 +940,14 @@ Describe an edit in plain words and get it: storyboarded, shown for approval, pl
   MCP entry points at `./scripts/editor-mcp`, which does not exist (ENOENT).
 - **Done when:** every editor action is an API/MCP tool, and the MCP server
   starts.
+- **Ask:** parity between a person and an AI agent in the editor (owner,
+  2026-12-31). Tracked in the "Human and agent" table under Parity.
+- **Open questions:**
+  - Which agents: the in-app editor chat, outside ones such as Claude Code, or
+    both?
+  - Does parity include what the agent sees (selection, playhead, preview), and
+    a person reviewing or undoing what the agent did?
+  - Priority: still P3.
 
 ## 7.9 The agent cuts a reel from speech alone (P2) [new]
 - **Ask:** "a 10 second reel of the best riding moments using subtitles, lots of
@@ -1207,6 +1225,68 @@ Describe an edit in plain words and get it: storyboarded, shown for approval, pl
   lays the screencast over the assembled timeline at the synced offset.
 - (Manual path today: the editor's Sync layers tool rebuilds the screencast
   layer to follow the webcam's cuts; GenAI could call the same source-offsets.)
+
+## 7.27 Illustrations from a local model or Claude Code (P3) [idea]
+- **Ask:** use a local model or Claude Code to make illustrations (owner,
+  2026-12-31).
+- **Today:** nothing on `main` makes illustrations. `src/genai-editor/backend.js`
+  talks to Ollama, MLX, other OpenAI-compatible servers and the legacy opencode;
+  it has no Claude Code backend. The feature map lists Claude as a backend, but
+  there is no dedicated one in this file.
+- **Started:** branch `feat-hyperframes-visuals`, not merged.
+  `genai-editor <project> --visuals` has the model pick moments by transcript
+  line and HyperFrames draw title, keyword, list and number graphics as a
+  see-through overlay. Not yet run with a real model, and nothing is added to the
+  edit.
+- **Open questions:**
+  - What counts as an illustration: graphics like that branch's, drawings,
+    animations or generated images?
+  - Is Claude Code a choice beside the local model, or for different work?
+  - Claude Code normally uses a hosted model, so it would get only the
+    transcript (7.29). Is that enough for the illustrations you have in mind?
+  - Should an illustration land on a timeline layer you can edit?
+- **Related:** 8.4 (HyperFrames spike), 10.9.
+
+## 7.28 Reels from a finished long-form video (P3) [idea]
+- **Ask:** create reels from the output of long-form content (owner,
+  2026-12-31).
+- **Today:** ready reels start from one library clip's footage (7.11, 7.25), not
+  from a long edit you made or its render. Uploading a render as a clip has not
+  been tried.
+- **Open questions:**
+  - Is the "output" the rendered file, or the saved long edit with its timeline
+    and subtitles? A render may already have captions burned in.
+  - Made automatically after a render (as 7.12 does after ingest), or on ask?
+- **Related:** 7.11, 7.13, 7.25.
+
+## 7.29 Hosted models get only the transcript (P2) [new]
+- **Ask:** "for hosted models, ave should use the export subtitles in timeline
+  so only transcription is passed, no other data" (owner, 2026-12-31).
+- **Done when:** whatever ave sends a hosted model is the transcription, taken
+  from the timeline's exported subtitles (Export Subtitles in timeline,
+  `timelineSrt`), and no other data. Frames are never sent to one.
+- **Today:** not met. The code treats local and hosted models the same: whatever
+  `GENAI_BACKEND` or `AVE_OPENAI_COMPATIBLE_API_BASE_URL` points at gets the same
+  requests. The default, Ollama on this machine, is local. Once a hosted one is
+  set, it can get:
+  - video frames as images (vision pass, reel planning, account pick), unless
+    `AVE_VISION_BASE_URL` sends them elsewhere;
+  - project, source and clip file names, durations, camera log type, current
+    clips, grades and LUT names;
+  - account handles and descriptions;
+  - the typed request, ave's own instructions and the agent's tool results;
+  - transcripts read from each source's subtitles, not the timeline's export.
+- **Note:** the export is built in the browser (`src/ui/src/lib/srt-edit.ts`)
+  and models are called from the server. Claude Code can read files on the
+  machine it runs on, so it would have to be given the transcript and nothing
+  else.
+- **Open questions:**
+  - Do your typed request and ave's instructions to the model count as other
+    data? A model cannot tell what to do from a transcript alone.
+  - Before anything is on the timeline (a first cut, ready reels from a clip)
+    there is nothing to export. Use a local model then, or the clip's own
+    subtitles?
+- **Related:** 7.5, 7.27, 10.9.
 ---
 
 # Epic 8: Render and export
