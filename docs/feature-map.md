@@ -286,4 +286,54 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 - Dev server reloads on change (`node --watch`)
 - TODO: Remove orphans
 
+## QA
+
+Issues found by testing `main` at 9d93e42 on 2026-12-31: Linux, headless Chromium at desktop size unless said. P1 loses work or gives wrong output, P2 a feature is broken or misleading, P3 polish and test upkeep. Testing is still going on, so more will be added.
+
+### Product
+- **P2: A flat (not colour recovered) DJI clip turns black in the preview on crop and other edits**
+  - Steps: add such a clip as a source, open it in the editor, apply a crop
+  - Expected: the preview keeps showing the footage
+  - Actual: the preview goes black (user report)
+  - Regression: not known
+  - Checked: not reproduced. Possible cause: the browser cannot draw the 10-bit HEVC original, so try Proxies first
+
+### Tests and CI
+- **P2: CI runs no tests**
+  - Steps: open a pull request
+  - Expected: the unit and browser tests run
+  - Actual: only lint and the UI build run, so failing tests reach `main` unseen
+  - Regression: no, CI has never run them
+  - Checked: read `.github/workflows/ci.yml`
+- **P3: Six chat and home page tests fail without `AVE_AI_FEATURES=1`**
+  - Steps: `npm test`
+  - Expected: a clean run
+  - Actual: five tests in `chats.spec.mjs` and one in `pages-load.spec.mjs` fail, because the test server does not turn the AI features on
+  - Regression: the tests did not follow the AI features being turned off by default
+  - Checked: run in browser; all pass with the variable set
+- **P3: The clip speed preview test uses a selector that matches three buttons**
+  - Steps: run `clip-speed.spec.mjs`
+  - Expected: passes
+  - Actual: fails, as the timecode now also holds the In and Out buttons
+  - Regression: stale test, the preview itself is right
+  - Checked: run in browser; passes with the selector narrowed
+- **P3: The reference layer editor test matches two video elements**
+  - Steps: run `reference-layers.spec.mjs`
+  - Expected: passes
+  - Actual: fails on a layer that now holds two videos
+  - Regression: stale test, the layer itself behaves
+  - Checked: run in browser; passes with the visible video picked
+- **P3: The connected server test expects no Projects link when no server is connected**
+  - Steps: run `connected-server.spec.mjs`
+  - Expected: passes
+  - Actual: fails, as pages can now be looked at without a server
+  - Regression: stale test after that change
+  - Checked: run in browser
+- **P3: Three colour grade unit tests fail on a fresh clone**
+  - Steps: `node --test src/server/lib/grade.test.js`
+  - Expected: passes
+  - Actual: fails until `src/server/scripts/generate-basic-luts.py` has been run
+  - Regression: no
+  - Checked: run both ways
+
 Related: [[backlog]], [[README]], [[editor]], [[rendering]], [[genai]], [[pipeline]]
