@@ -304,8 +304,12 @@ void main() {
     }
     schedule()
     draw()
+    // The first upload of a paused video that has only just loaded can come out
+    // empty, and no new frame follows to paint over it.
+    const settle = [100, 300, 1000].map((ms) => setTimeout(draw, ms))
 
     return () => {
+      settle.forEach(clearTimeout)
       showLut = null
       stopped = true
       cancelFrame()
