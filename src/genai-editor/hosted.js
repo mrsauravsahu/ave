@@ -196,7 +196,10 @@ export async function runHosted(
   const duration = r3(clips.reduce((sum, c) => sum + clipLen(c), 0))
 
   if (kind === 'create') {
-    const name = String(raw?.name ?? '').trim().slice(0, 60) || 'GenAI edit'
+    const name =
+      String(raw?.name ?? '')
+        .trim()
+        .slice(0, 60) || 'GenAI edit'
     const state = newState(current, clips, name, instruction)
     const head = { project, model, kind, name, summary, duration, edit: state }
     if (!save) return { ...head, saved: false }
