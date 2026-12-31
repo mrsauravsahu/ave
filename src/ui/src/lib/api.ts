@@ -851,7 +851,7 @@ export interface TrackJob {
   progress: number
   /** The saved cutout's id, once done. */
   cutout?: string
-  /** The outlines it was cut with, once done: the selections, and on a short clip more from its frames. */
+  /** The outlines it was cut with, once done: the selections, and after a finer pass more from its frames. */
   seeds?: TrackSeed[]
   /** Stretches the tracker knows it lost, in source seconds. */
   lost?: [number, number][]
@@ -2416,6 +2416,15 @@ export async function startTrack(project: string, request: TrackRequest): Promis
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
+  })
+}
+
+/** Outline a saved cutout again from its own frames: slow, so poll it in the background. */
+export async function refineTrack(project: string, cutout: string): Promise<TrackJob> {
+  return json(tracksUrl(project, 'refine'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cutout }),
   })
 }
 
