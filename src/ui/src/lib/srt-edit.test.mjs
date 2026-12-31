@@ -9,6 +9,7 @@ import {
   replaceInSrt,
   replaceText,
   movedKeys,
+  timelineSrt,
 } from './srt-edit.ts'
 
 const DOC = buildSrt(
@@ -84,4 +85,16 @@ test('a word written a second late goes back, and nothing else moves', () => {
   assert.deepEqual(repairTimes(b), [{ start: 116.739, end: 117 }, { start: 117, end: 117.299 }, b[2]])
   const wrong = [{ start: 5.5, end: 5 }]
   assert.deepEqual(repairTimes(wrong), wrong)
+})
+
+test('the timeline as .srt is timed from In, in order, with lines cut at In and Out', () => {
+  const at = (startAssembled, endAssembled, text) => ({ startAssembled, endAssembled, text })
+  const lines = [at(3, 5, 'late'), at(0, 0.9, 'before'), at(0.5, 1.5, 'across'), at(5, 6, 'after')]
+  assert.equal(
+    timelineSrt(lines, 1, 4),
+    '1\n00:00:00,000 --> 00:00:00,500\nacross\n\n2\n00:00:02,000 --> 00:00:03,000\nlate\n',
+  )
+  // An overlay before 0:00 makes the video start earlier, so the words come later in it.
+  assert.equal(timelineSrt([at(0, 1, 'x')], -2, 4), '1\n00:00:02,000 --> 00:00:03,000\nx\n')
+  assert.equal(timelineSrt([], 0, 4), '')
 })

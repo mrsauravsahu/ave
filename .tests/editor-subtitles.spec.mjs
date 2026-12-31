@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { readFile } from 'fs/promises'
 import { generateSolidColorVideo } from './fixtures/videos.mjs'
 import { createTestProject, cleanupTestProject } from './fixtures/projects.mjs'
 import { uploadVideo } from './fixtures/render.mjs'
@@ -326,5 +327,23 @@ test.describe('subtitle editing', () => {
     ).text()
     expect(srt).toContain('hello there')
     expect(srt).toContain('second line')
+  })
+
+  test('Export Subtitles in timeline downloads only what the timeline plays', async ({ page, request }) => {
+    const put = (clips) =>
+      request.put(`/api/projects/${encodeURIComponent(projectName)}/editor`, {
+        data: { clips, textOverlays: [], audioClips: [], showSubtitles: true },
+      })
+    // The second line first, reworded; the first line is cut away.
+    const clip = { source: video, subtitleEdits: { 2000: { text: 'changed here' } } }
+    expect((await put([{ ...clip, id: 'c', inTime: 1.8, outTime: 3.5 }])).ok()).toBeTruthy()
+    await page.goto(`/project/${encodeURIComponent(projectName)}/editor`)
+    await expect(line(page, '2000')).toBeVisible()
+    await page.getByRole('button', { name: 'Subtitle layer 1 options' }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export Subtitles in timeline' }).click()
+    const file = await download
+    expect(file.suggestedFilename()).toMatch(/\.srt$/)
+    expect(await readFile(await file.path(), 'utf-8')).toBe('1\n00:00:00,200 --> 00:00:01,200\nchanged here\n')
   })
 })
