@@ -1901,13 +1901,21 @@ export async function getDeviceInfo(): Promise<DeviceInfo> {
   return r.json()
 }
 
+export type ClipSort = 'date-desc' | 'date-asc' | 'size-desc' | 'size-asc'
+
+function sortQuery(sort: ClipSort) {
+  const [by, order] = sort.split('-')
+  return `&sort=${by}&order=${order}`
+}
+
 export async function getDeviceClips(
   offset = 0,
   limit = 50,
   q?: string,
+  sort: ClipSort = 'date-desc',
 ): Promise<{ files: DeviceClip[]; total: number }> {
   const s = q?.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''
-  const r = await fetch(deviceUrl(`/clips?offset=${offset}&limit=${limit}${s}`))
+  const r = await fetch(deviceUrl(`/clips?offset=${offset}&limit=${limit}${s}${sortQuery(sort)}`))
   if (!r.ok) throw new Error(`Could not read the gallery (HTTP ${r.status})`)
   return r.json()
 }
@@ -1971,10 +1979,11 @@ export async function getClips(
   limit = 50,
   filter?: 'edited' | 'original',
   q?: string,
+  sort: ClipSort = 'date-desc',
 ): Promise<{ files: Clip[]; total: number }> {
   const f = filter ? `&filter=${filter}` : ''
   const s = q?.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''
-  return json(`${clipsBase}?offset=${offset}&limit=${limit}${f}${s}`)
+  return json(`${clipsBase}?offset=${offset}&limit=${limit}${f}${s}${sortQuery(sort)}`)
 }
 
 export async function getClip(name: string): Promise<Clip> {

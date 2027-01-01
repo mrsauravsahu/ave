@@ -36,6 +36,7 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 ### Library and projects
 - Rename a project (pencil on the project page)
 - Clip tiles show the clip's length bottom right, like YouTube
+- Sort the clip library and the phone gallery by date or size, either way; tiles show the file size when sorted by size
 - Clips waiting in the ingestion drop show in the clip library, marked PROCESSING PENDING; they can be watched and ingested from their page
 - Ingest page shows a preview of each waiting clip (same tile picture as the library); it opens the clip's page to play it
 - Ingest from the clip page, for any video that has not been through it (dropped or uploaded)
