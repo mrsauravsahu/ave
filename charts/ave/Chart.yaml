@@ -3,8 +3,8 @@ name: ave
 description: ave (automated video editing) server, with a MongoDB for its chats.
 type: application
 # The publish workflow turns these into v<version>-beta-<short commit sha>.
-version: 0.0.1
-appVersion: "0.0.1"
+version: 0.2.0
+appVersion: "0.2.0"
 kubeVersion: ">=1.23.0-0"
 home: https://github.com/mrsauravsahu/ave
 sources:

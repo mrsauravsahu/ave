@@ -17,7 +17,7 @@ its media. Keep it on a LAN or a private tunnel (Tailscale), never the public in
    that will run it:
 
    ```bash
-   docker build -f src/server/Dockerfile -t ghcr.io/mrsauravsahu/ave:0.0.1 .
+   docker build -f src/server/Dockerfile -t ghcr.io/mrsauravsahu/ave:0.2.0 .
    ```
 2. **PVC.** An existing claim with a `data` dir owned by uid 1000 and a `mongo` dir owned by uid 999.
 3. **Secret**, in the same namespace. Hex, because the password goes into a URL:
@@ -51,7 +51,7 @@ helm upgrade --install ave oci://ghcr.io/mrsauravsahu/charts/ave --version <publ
 ```
 
 From a checkout, use `./charts/ave` in place of the `oci://` address, drop `--version`, and set
-`image.tag` to a published version (the default, `0.0.1`, is only there if you built it). Every
+`image.tag` to a published version (the default, `0.2.0`, is only there if you built it). Every
 setting is in [values.yaml](values.yaml). Object names are fixed, so install it once per namespace.
 
 ## Models, LUTs and fonts
