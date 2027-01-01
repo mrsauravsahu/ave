@@ -46,3 +46,17 @@ test('it counts the clips on the layer that differ, and those with a value of th
   ]
   assert.equal(settingTargets(same, same[0], 'crop', layoutOf).targets.length, 0)
 })
+
+test('scale gives each clip the same width and keeps its own shape and centre', () => {
+  const wide = { id: 'a', layout: { x: 0, y: 20, width: 60, height: 20 } }
+  const tall = { id: 'b', layout: { x: 30, y: 10, width: 30, height: 40 } }
+  const scaled = copySetting(wide, tall, 'scale', layoutOf)
+  assert.deepEqual(scaled.layout, { x: 15, y: -10, width: 60, height: 80 })
+  const left = (from, to) => settingTargets([from, to], from, 'scale', layoutOf).targets.length
+  assert.equal(left(wide, tall), 1)
+  assert.equal(left(wide, scaled), 0, 'same scale, another shape')
+  // Too tall to get as wide as the other: it stops at the limit and is then done.
+  const big = { id: 'c', layout: { x: 0, y: 0, width: 300, height: 100 } }
+  const thin = { id: 'd', layout: { x: 45, y: 0, width: 10, height: 100 } }
+  assert.equal(left(big, copySetting(big, thin, 'scale', layoutOf)), 0)
+})

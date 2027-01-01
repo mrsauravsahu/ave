@@ -315,20 +315,6 @@ Issues found by testing `main` (9d93e42 and f8841cb) on 2026-12-31: Linux, headl
   - Regression: not known
   - Checked: not reproduced. Possible causes: the graded preview issue above, or the browser cannot draw the 10-bit HEVC original
 
-#### Layers and transform
-- **P2, regression: Scale turns a layer's box into the frame's shape**
-  - Steps: on a video layer with a wide box, open Transform, Scale and drag
-  - Expected: the box grows or shrinks with the same shape
-  - Actual: width and height take the same percentage, so the picture is cropped
-  - Regression: yes, since crop started giving boxes other shapes. A fix is on branch `fix-layer-scale-aspect`, not merged
-  - Checked: run in browser at phone width
-- **P2, new in #26: Apply to layer for Scale reshapes the other clips**
-  - Steps: two clips of different shapes on a layer, open one's Scale tab, tap Apply to V2
-  - Expected: each clip is scaled and keeps its shape
-  - Actual: the others get the first clip's width and height, so a 9:16 picture becomes a wide strip
-  - Regression: new with Apply to layer (#26)
-  - Checked: run in browser at phone width
-
 #### Timeline
 - **P3, regression: The trim handles are rounded again**
   - Steps: select a clip in the timeline

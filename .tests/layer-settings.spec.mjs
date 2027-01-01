@@ -78,6 +78,19 @@ test.describe('apply a setting to the layer', () => {
     expect((await layout()).height).toBeCloseTo(57.8, 1)
   })
 
+  test('applying a scale to the layer keeps the shape of each box', async ({ page, request }) => {
+    const wide = layer('a', 0, { layout: { x: 0, y: 20, width: 60, height: 20 } })
+    const tall = layer('b', 1.5, { layout: { x: 30, y: 10, width: 30, height: 40 } })
+    const clips = [{ id: 'm', source, inTime: 0, outTime: 3 }, wide, tall]
+    const sheet = await open(page, request, clips, 'a', 'Scale')
+    await sheet.getByRole('button', { name: 'Apply to V2 (1)' }).click()
+    await page.getByRole('button', { name: 'Replace and apply' }).click()
+    await expect(sheet.getByRole('button', { name: 'Same on V2' })).toBeDisabled()
+    await expect
+      .poll(() => saved(request, (c) => c.layout).then((l) => l.slice(1)))
+      .toEqual([wide.layout, { x: 15, y: -10, width: 60, height: 80 }])
+  })
+
   test('a crop on a layer refits every clip’s box, with no warning when none is cropped', async ({ page, request }) => {
     const main = { id: 'm', source, inTime: 0, outTime: 3 }
     const clips = [main, layer('a', 0), layer('b', 1.5, { layout: { x: 50, y: 50, width: 40, height: 40 } })]
