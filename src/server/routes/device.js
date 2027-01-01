@@ -11,6 +11,7 @@ import {
 } from '../lib/device-gallery.js'
 import { markDeleted, restoreDeleted } from '../lib/device-deleted.js'
 import { sendPoster } from '../lib/posters.js'
+import { sortClips } from '../lib/clip-sort.js'
 
 const router = Router()
 
@@ -40,7 +41,7 @@ router.get('/', (req, res) => {
   })
 })
 
-// GET /api/device/clips — the gallery, newest first. Paged like the clip pool.
+// GET /api/device/clips — the gallery, paged and sorted like the clip pool.
 router.get('/clips', sameDeviceOnly, (req, res) => {
   const offset = Math.max(0, parseInt(req.query.offset) || 0)
   const limit = Math.max(1, Math.min(200, parseInt(req.query.limit) || 50))
@@ -50,7 +51,7 @@ router.get('/clips', sameDeviceOnly, (req, res) => {
   const all = listDeviceClips({ deleted: req.query.deleted === '1' }).filter(
     (c) => !q || c.name.toLowerCase().includes(q),
   )
-  res.json({ files: all.slice(offset, offset + limit), total: all.length })
+  res.json({ files: sortClips(all, req.query).slice(offset, offset + limit), total: all.length })
 })
 
 // GET /api/device/clips/:id/poster — cached first frame, as for a pool clip

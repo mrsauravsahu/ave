@@ -9,6 +9,8 @@
   import { Input } from '$lib/components/ui/input'
   import * as Card from '$lib/components/ui/card'
   import * as Dialog from '$lib/components/ui/dialog'
+  import { NativeSelect } from '$lib/components/ui/native-select'
+  import { formatBytes } from '$lib/utils'
   import ArrowRight from '@lucide/svelte/icons/arrow-right'
   import Captions from '@lucide/svelte/icons/captions'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
@@ -52,6 +54,7 @@
     readDeviceClip,
     deviceOrigin,
     type DeviceClip,
+    type ClipSort,
     type DeviceInfo,
     type LibrarySticky,
   } from '$lib/api'
@@ -70,6 +73,7 @@
   let loaded = $state(false)
   let filter = $state<Filter>('all')
   let search = $state('')
+  let sort = $state<ClipSort>('date-desc')
   let searchTimer: ReturnType<typeof setTimeout> | undefined
 
   let uploading = $state(false)
@@ -161,25 +165,29 @@
     }
     if (loading) return
     loading = true
+    const sorted = sort
     try {
       const offset = reset ? 0 : clips.length
       const f = filter === 'edited' ? 'edited' : undefined
-      const data = await getClips(offset, PAGE, f, search)
+      const data = await getClips(offset, PAGE, f, search, sorted)
       clips = reset ? data.files : [...clips, ...data.files]
       total = data.total
     } finally {
       loading = false
       loaded = true
     }
+    // The order was changed while this page was on its way, so it is in the old one.
+    if (sorted !== sort) await loadClips(true)
   }
 
   async function loadDeviceClips(reset = false) {
     if (deviceLoading) return
     deviceLoading = true
     importError = ''
+    const sorted = sort
     try {
       const offset = reset ? 0 : deviceClips.length
-      const data = await getDeviceClips(offset, PAGE, search)
+      const data = await getDeviceClips(offset, PAGE, search, sorted)
       deviceClips = reset ? data.files : [...deviceClips, ...data.files]
       deviceTotal = data.total
     } catch (err) {
@@ -187,6 +195,7 @@
     } finally {
       deviceLoading = false
     }
+    if (sorted !== sort) await loadDeviceClips(true)
   }
 
   async function setFilter(f: Filter) {
@@ -219,6 +228,14 @@
       clips = []
       await loadClips(true)
     }, 200)
+  }
+
+  async function onSortChange(next: ClipSort) {
+    sort = next
+    selecting = false
+    selected = []
+    if (filter === 'device') await loadDeviceClips(true)
+    else await loadClips(true)
   }
 
   function clearSearch() {
@@ -556,6 +573,21 @@
       {/if}
     </div>
     <span class="flex-1"></span>
+    {#if filter !== 'ideas' && (filter === 'device' ? deviceClips.length : clips.length)}
+      <NativeSelect
+        size="sm"
+        class="w-36"
+        aria-label="Sort clips"
+        value={sort}
+        onchange={(e) => onSortChange(e.currentTarget.value as ClipSort)}
+        disabled={!!importing}
+      >
+        <option value="date-desc">Newest first</option>
+        <option value="date-asc">Oldest first</option>
+        <option value="size-desc">Largest first</option>
+        <option value="size-asc">Smallest first</option>
+      </NativeSelect>
+    {/if}
     {#if filter === 'device' ? copyTarget && deviceClips.length : filter !== 'ideas' && clips.length}
       <Button
         variant={selecting ? 'default' : 'ghost'}
@@ -734,7 +766,9 @@
               {clip.name}
             </div>
             <div class="truncate font-mono text-[0.5625rem] text-muted-foreground/80">{clip.folder}</div>
-            <div class="mt-0.5 font-mono text-[0.5625rem] text-muted-foreground/80">{timeAgo(clip.modifiedAt)}</div>
+            <div class="mt-0.5 font-mono text-[0.5625rem] text-muted-foreground/80">
+              {timeAgo(clip.modifiedAt)}{sort.startsWith('size') ? ` · ${formatBytes(clip.size)}` : ''}
+            </div>
           </button>
         {/each}
       </div>
@@ -857,7 +891,9 @@
           <!-- The id is the identity: it is what a URL, a project input and a
 					     share link carry, so it is shown rather than left to be found. -->
           <div class="truncate font-mono text-[0.5625rem] text-muted-foreground/80" title={clip.name}>{clip.name}</div>
-          <div class="mt-0.5 font-mono text-[0.5625rem] text-muted-foreground/80">{timeAgo(clip.modifiedAt)}</div>
+          <div class="mt-0.5 font-mono text-[0.5625rem] text-muted-foreground/80">
+            {timeAgo(clip.modifiedAt)}{sort.startsWith('size') ? ` · ${formatBytes(clip.size)}` : ''}
+          </div>
         </button>
       {/each}
     </div>
