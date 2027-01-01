@@ -21,6 +21,12 @@
 //           GENAI_ENHANCE=0 turns that off too.
 // --chat: use the OpenAI SDK agent with tool access and MongoDB chat history.
 //
+//   bin/genai-editor <project> --visuals ["<what to show>"] [--source <file>]
+//                   [--max-seconds N] [--plan] [--model <name>]
+//
+// --visuals: motion graphics from a source's transcript (visuals.js): picks the
+//   moments, renders them with HyperFrames, writes an overlay and a preview.
+//
 //   bin/genai-editor <project> --reels [--plan] [--model <name>]
 //
 // --reels: ready-to-post reels from the clip described in the project's
@@ -38,6 +44,7 @@
 import { DEFAULT_MODEL, createSavedEdit, editProject, runRequest } from "../genai-editor.js";
 import { runAgentTurn } from "../agent.js";
 import { makeReels } from "../reels.js";
+import { makeVisuals } from "../visuals.js"
 import { pickAccount } from "../account-pick.js";
 import { closeDb } from "../db.js";
 
@@ -49,6 +56,8 @@ const flags = {
   // off, as it always was. --vision / --no-vision are the explicit overrides.
   vision: undefined,
   chat: false,
+  visuals: false,
+  source: undefined,
   reels: false,
   pickAccount: null,
   accounts: [],
@@ -69,6 +78,8 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--no-vision") flags.vision = false;
   else if (a === "--chat") flags.chat = true;
   else if (a === "--reels") flags.reels = true;
+  else if (a === "--visuals") flags.visuals = true
+  else if (a === "--source") flags.source = argv[++i]
   else if (a === "--pick-account") flags.pickAccount = argv[++i];
   else if (a === "--accounts") flags.accounts = String(argv[++i] ?? "").split(",").filter(Boolean);
   else if (a === "--edit-id") flags.editId = argv[++i];
@@ -96,6 +107,22 @@ if (flags.pickAccount) {
     process.exit(1);
   }
 }
+if (project && flags.visuals) {
+  try {
+    const result = await makeVisuals(project, {
+      source: flags.source,
+      instruction,
+      model: flags.model || DEFAULT_MODEL(),
+      maxSeconds: flags.maxSeconds,
+      plan: flags.plan,
+    })
+    console.log(JSON.stringify(result, null, 2))
+    process.exit(0)
+  } catch (err) {
+    console.error(`genai-editor: ${err.message}`)
+    process.exit(1)
+  }
+}
 if (project && flags.reels) {
   try {
     const result = await makeReels(project, { model: flags.model || DEFAULT_MODEL(), save: !flags.plan });
@@ -108,7 +135,7 @@ if (project && flags.reels) {
 }
 if (!project || !instruction) {
   console.error(
-    'usage: genai-editor <project> "<instruction>" [--save-edit] [--vision|--no-vision] [--plan] [--max-seconds N] [--model <name>] [--library|--no-library] [--no-enhance] [--auto] [--chat]',
+    'usage: genai-editor <project> "<instruction>" [--save-edit] [--vision|--no-vision] [--plan] [--max-seconds N] [--model <name>] [--library|--no-library] [--no-enhance] [--auto] [--chat] [--visuals [--source <file>]]',
   );
   process.exit(2);
 }
