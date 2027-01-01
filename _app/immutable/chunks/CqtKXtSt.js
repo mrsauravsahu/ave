@@ -1,0 +1,1 @@
+import{I as c,k as n,u as e}from"./Ci0OVNVl.js";import{a}from"./DDJVivu_.js";const[l,i]=c();function g(){const t=e(a),s=e(()=>n(t)?.status==="ok"||n(t)?.status===null&&!!n(t).app),r=e(()=>!!n(t)&&n(t).status===null&&!n(t).app),o={get online(){return n(s)},get connecting(){return n(r)}};return i(o),o}export{g as p,l as u};
