@@ -1,10 +1,19 @@
 name: Publish UI
 
-# A merged pull request reaches main as a push. Only changes to the UI publish.
+# A merged pull request reaches main as a push. Only changes to the UI publish,
+# so files under src/ui that the built site does not use are left out.
 on:
   push:
     branches: [main]
-    paths: ["src/ui/**"]
+    paths:
+      - "src/ui/**"
+      - "!src/ui/**/*.test.mjs"
+      - "!src/ui/**/*.stories.*"
+      - "!src/ui/src/lib/stories/**"
+      - "!src/ui/.storybook/**"
+      - "!src/ui/.vscode/**"
+      - "!src/ui/components.json"
+      - "!src/ui/.gitignore"
 
 permissions:
   contents: write
