@@ -60,9 +60,9 @@ Conventions and traps, learned the hard way.
   The UI is not in the image: it is on GitHub Pages.
   Everything written goes to one volume at `/data`, which also holds `luts/`,
   `fonts/` and `library/models/`: none of them are in the image.
-- **Helm chart**: `charts/ave`, published to `oci://ghcr.io/mrsauravsahu/charts/ave`; install and
-  release steps in its README. It must stay free of homelab settings: those are values in
-  kube-homelab, `molecules/cluster-resources/config/externals/ave/`.
+- **Helm chart**: `charts/ave`, published with the image to GHCR by
+  `.github/workflows/publish-server.yml`; install and release steps in its README. It must stay
+  free of homelab settings: those are values in kube-homelab, `molecules/cluster-resources/config/externals/ave/`.
 - **Running on the phone**: `sh src/server/scripts/start-server.sh` under Termux (`pkg
   install nodejs ffmpeg`, `termux-setup-storage`, `npm install` in `src/server/`).
   Loopback-only, dirs under `~/storage/downloads`. That server is a file source:
