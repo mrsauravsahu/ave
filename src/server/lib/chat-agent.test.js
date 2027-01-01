@@ -156,3 +156,12 @@ test('answers and names are cleaned', () => {
   assert.equal(slugify('  Goa Trip! '), 'goa-trip')
   assert.equal(suggestName('!!!'), 'library-edit')
 })
+
+test('a plan that only answers says the answer, not that an edit was saved', async () => {
+  const { send, last } = harness({
+    read: { account: 'test', projectName: 'p' },
+    plan: async () => ({ answered: true, answer: 'This timeline has no subtitles.' }),
+  })
+  await send('first ask')
+  assert.equal(last().text, 'This timeline has no subtitles.')
+})
