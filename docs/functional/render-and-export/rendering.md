@@ -58,15 +58,16 @@ Presets live in `src/server/lib/render-quality.js` (`RENDER_QUALITIES`):
 
 | | Final x264 | Bakes (ffmpeg pre-passes) |
 |---|---|---|
-| standard | CRF 23 | veryfast CRF 18, 192k audio, 8-bit |
+| standard | CRF 18 | veryfast CRF 18, 192k audio, 8-bit |
 | max | CRF 14, preset slow, 320k audio | slow CRF 10, 320k audio, clip LUTs baked in 10-bit |
 
 - **Gotcha:** melt runs `melt config.mlt -consumer avformat:<file>`; a
   command-line consumer replaces the `<consumer>` in config.mlt. Encoder
   settings therefore go on the command line (`consumerArgs`). Before 545745c
   every render used melt's defaults and Max did nothing.
-- The picked quality is per device (`localStorage ave.renderQuality`), shown in
-  the project gear settings for Melt; every Melt render uses it (backlog 8.2).
+- The quality is picked in the editor's gear settings and saved with the edit
+  (backlog 8.2); rendering that edit from the project page uses it too. With
+  nothing saved, a render is Standard.
 - **Bakes:** sources are pre-processed by ffmpeg before melt (`.ave/framed`
   reframe/crop, `cover_` layer boxes, `.ave/retimed` fps conversion, and for Max
   `.ave/graded` LUT-only). Max bakes carry `_qmax` (and `_lut<hash>`) in their

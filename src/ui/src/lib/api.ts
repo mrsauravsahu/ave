@@ -1151,7 +1151,8 @@ export function renderEditor(
   name: string,
   state?: EditorState,
   editId?: string | null,
-  quality: RenderQuality = getRenderQuality(),
+  // A saved edit rendered from outside the editor keeps the quality saved with it.
+  quality: RenderQuality = state?.quality ?? getRenderQuality(),
 ): Promise<{ queued: boolean; position: number }> {
   // `queue`: the server answers at once and bakes and renders in the background,
   // one render per project at a time. Without it the request would stay open for

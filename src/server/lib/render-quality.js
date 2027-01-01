@@ -1,6 +1,7 @@
 /**
- * Encoder settings per render quality. `standard` is what every render used
- * before there was a choice. `max` spends the bitrate: a near-transparent CRF,
+ * Encoder settings per render quality. `standard` is CRF 18, not x264's default
+ * 23: exports are uploaded to sites that compress them again, so what is lost
+ * here is lost twice. `max` spends the bitrate: a near-transparent CRF,
  * a slower preset that keeps more detail per bit, and 320k audio. (Max also
  * bakes sources near-lossless with their LUTs; see BAKE_X264 in routes/editor.js.)
  *
@@ -9,7 +10,7 @@
  * (consumerArgs): left in the XML alone they never reach the encoder.
  */
 export const RENDER_QUALITIES = {
-  standard: { crf: 23 },
+  standard: { crf: 18 },
   max: { crf: 14, preset: 'slow', ab: '320k' },
 }
 
