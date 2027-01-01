@@ -476,9 +476,11 @@
 {#if removing}
   <ServerConfirmDialog
     title="Remove this server?"
-    description={removingConnected
-      ? 'You are connected to it, so ave will disconnect. Nothing on the server itself is deleted.'
-      : 'It is taken off the list in this browser. Nothing on the server itself is deleted.'}
+    description={
+      removingConnected
+        ? 'You are connected to it, so ave will disconnect. Nothing on the server itself is deleted.'
+        : 'It is taken off the list in this browser. Nothing on the server itself is deleted.'
+    }
     server={removing}
     confirmLabel="Remove server"
     destructive
