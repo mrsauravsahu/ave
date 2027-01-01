@@ -12,6 +12,7 @@
   import RotateCw from '@lucide/svelte/icons/rotate-cw'
   import { onDestroy, onMount } from 'svelte'
   import { useConnection } from '$lib/connection.svelte'
+  import { formatBytes } from '$lib/utils'
   import {
     getIngestConfig,
     getInbox,
@@ -66,11 +67,6 @@
   })
 
   const anyRunning = $derived(Object.values(runs).some((r) => r.state === 'running'))
-
-  function mb(bytes: number) {
-    if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`
-    return `${Math.round(bytes / 1e6)} MB`
-  }
 
   function when(iso: string) {
     const d = new Date(iso)
@@ -259,9 +255,9 @@
                 <div class="truncate font-semibold">{p.id}</div>
                 <!-- The pair is the unit, but a lone master ingests too — just slower. -->
                 <div class="flex flex-wrap items-center gap-x-2 font-mono text-xs text-muted-foreground">
-                  <span>MP4 {mb(p.masterSize)}</span>
+                  <span>MP4 {formatBytes(p.masterSize)}</span>
                   {#if p.sidecar}
-                    <span>LRF {mb(p.sidecarSize)}</span>
+                    <span>LRF {formatBytes(p.sidecarSize)}</span>
                   {:else}
                     <span>no .LRF, proxy from master</span>
                   {/if}
@@ -344,8 +340,8 @@
               <div class="flex min-w-0 flex-1 flex-col gap-1">
                 <div class="truncate font-semibold">{q.originalName ?? q.id}</div>
                 <div class="flex flex-wrap items-center gap-x-2 font-mono text-xs text-muted-foreground">
-                  {#if q.master}<span>MP4 {mb(q.masterSize)}</span>{/if}
-                  {#if q.sidecar}<span>LRF {mb(q.sidecarSize)}</span>{/if}
+                  {#if q.master}<span>MP4 {formatBytes(q.masterSize)}</span>{/if}
+                  {#if q.sidecar}<span>LRF {formatBytes(q.sidecarSize)}</span>{/if}
                   <span>{when(q.failedAt)}</span>
                 </div>
               </div>
