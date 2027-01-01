@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ASPECT_RATIO, FRAME_FOR_ASPECT, containersFor, joinAspect, splitAspect } from './aspects.ts'
-import { ASPECTS, outputFrameFor } from '../../../server/lib/aspects.js'
+import { ASPECT_RATIO, FRAME_FOR_ASPECT, containersFor, joinAspect, splitAspect } from '../src/lib/aspects.ts'
+import { ASPECTS, outputFrameFor } from '../../server/lib/aspects.js'
 
 test('an aspect key is two settings, and the pickers and the server list the same keys', () => {
   assert.deepEqual(splitAspect('4:3-in-9:16'), { frame: '9:16', container: '4:3' })

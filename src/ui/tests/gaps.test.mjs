@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { closeGaps, deleteVideoLayer } from './gaps.ts'
+import { closeGaps, deleteVideoLayer } from '../src/lib/gaps.ts'
 
 const main = (id, len, gapBefore) => ({ id, source: 's', inTime: 0, outTime: len, ...(gapBefore ? { gapBefore } : {}) })
 const layer = (id, track, a, b, extra = {}) => ({

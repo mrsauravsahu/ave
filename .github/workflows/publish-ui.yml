@@ -1,10 +1,19 @@
 name: Publish UI
 
-# A merged pull request reaches main as a push. Only changes to the UI publish.
+# A merged pull request reaches main as a push. Only changes to what the built
+# site is made from publish. A new file or folder the build reads goes here.
 on:
   push:
     branches: [main]
-    paths: ["src/ui/**"]
+    paths:
+      - "src/ui/src/**"
+      - "src/ui/static/**"
+      - "src/ui/package.json"
+      - "src/ui/package-lock.json"
+      - "src/ui/.npmrc"
+      - "src/ui/svelte.config.js"
+      - "src/ui/tsconfig.json"
+      - "src/ui/vite.config.ts"
 
 permissions:
   contents: write
