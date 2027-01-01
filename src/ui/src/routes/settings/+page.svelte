@@ -29,6 +29,7 @@
     probeServer,
     normalizeUrl,
     initServers,
+    type AveServer,
     type ServerDetails,
   } from '$lib/servers.svelte'
   import ServerConfirmDialog from '$lib/ServerConfirmDialog.svelte'
@@ -98,7 +99,16 @@
     }
   }
 
-  function drop(id: string) {
+  /** The server whose removal waits for a yes. */
+  let removing = $state<AveServer | null>(null)
+  const removingConnected = $derived(
+    !!removing && (removing.id === activeServer()?.id || removing.id === activeDevice()?.id),
+  )
+
+  function remove() {
+    if (!removing) return
+    const { id } = removing
+    removing = null
     removeServer(id)
   }
 
@@ -213,7 +223,7 @@
               variant="ghost"
               size="xs"
               class="text-destructive"
-              onclick={() => drop(server.id)}
+              onclick={() => (removing = server)}
               title="Remove server"
             >
               <Trash2 size={12} /> Remove
@@ -460,5 +470,19 @@
     confirmLabel="Add server"
     onconfirm={add}
     oncancel={() => (found = null)}
+  />
+{/if}
+
+{#if removing}
+  <ServerConfirmDialog
+    title="Remove this server?"
+    description={removingConnected
+      ? 'You are connected to it, so ave will disconnect. Nothing on the server itself is deleted.'
+      : 'It is taken off the list in this browser. Nothing on the server itself is deleted.'}
+    server={removing}
+    confirmLabel="Remove server"
+    destructive
+    onconfirm={remove}
+    oncancel={() => (removing = null)}
   />
 {/if}

@@ -52,6 +52,10 @@ test('one server is connected at a time, and Off connects to none', async ({ pag
 
   // Removing the connected one turns the connection off rather than switching.
   await page.getByRole('button', { name: 'Remove' }).first().click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(origin).toBeChecked()
+  await page.getByRole('button', { name: 'Remove' }).first().click()
+  await dialog.getByRole('button', { name: 'Remove server' }).click()
   await expect(off).toBeChecked()
   await expect(other).not.toBeChecked()
 })
