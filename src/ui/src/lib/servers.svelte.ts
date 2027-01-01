@@ -39,6 +39,16 @@ export interface AveServer {
   ai?: boolean
 }
 
+/** What a server that answers says about itself on /health. */
+export interface ServerDetails {
+  url: string
+  sameOrigin: boolean
+  type: ServerType
+  app: string
+  version: string
+  ai: boolean
+}
+
 const LIST_KEY = 'ave.servers'
 /** Id of the connected server, or SERVER_OFF. */
 const CONNECTED_KEY = 'ave.connectedServer'
@@ -167,15 +177,14 @@ export function connectServer(id: string | null, slot: Slot = 'server') {
   window.location.reload()
 }
 
-export function addServer(input: string): AveServer | null {
-  const url = normalizeUrl(input)
-  if (!url) return null
-  const existing = servers.find((s) => s.url === url)
+/** List a server that has answered, or give back the one already listed at its address. */
+export function addServer(found: ServerDetails): AveServer {
+  const existing = servers.find((s) => s.url === found.url)
   if (existing) return existing
-  const server = makeServer(url, url === originOf())
-  servers.push(server)
+  servers.push({ ...makeServer(found.url, found.sameOrigin), ...found, status: 'ok' })
   persist()
-  return server
+  // The listed one: its state lives on the list's proxy, not on the object pushed.
+  return servers[servers.length - 1]
 }
 
 export function removeServer(id: string) {
@@ -192,25 +201,44 @@ export function removeServer(id: string) {
  * the reverse proxy / dev proxy handles the hop; a stored remote uses its own
  * host. Both hit the API prefix, which `src/server/index.js` mounts at `/api/health`.
  */
-function healthUrl(server: AveServer): string {
-  return server.sameOrigin ? '/api/health' : `${server.url}/api/health`
+function healthUrl(url: string, sameOrigin: boolean): string {
+  return sameOrigin ? '/api/health' : `${url}/api/health`
 }
 
 const HEALTH_TIMEOUT_MS = 8000
 
-/** Probe one server and record the result on it. */
-export async function testServer(id: string): Promise<AveServer | null> {
-  const server = servers.find((s) => s.id === id)
-  if (!server) return null
+/** Ask the server at an address about itself, without listing it. Null when nothing answers. */
+export async function probeServer(url: string, sameOrigin = url === originOf()): Promise<ServerDetails | null> {
   // An address nothing answers on can hang for minutes; do not leave the app waiting.
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), HEALTH_TIMEOUT_MS)
   try {
-    const r = await fetch(healthUrl(server), { cache: 'no-store', signal: abort.signal })
+    const r = await fetch(healthUrl(url, sameOrigin), { cache: 'no-store', signal: abort.signal })
     if (!r.ok) throw new Error(`HTTP ${r.status}`)
     const data = await r.json()
+    return {
+      url,
+      sameOrigin,
+      type: data.type === 'on-device' ? 'on-device' : 'server',
+      app: data.app ?? 'ave',
+      version: data.version ?? '-',
+      ai: data.features?.ai === true,
+    }
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Probe one listed server and record the result on it. */
+export async function testServer(id: string): Promise<AveServer | null> {
+  const server = servers.find((s) => s.id === id)
+  if (!server) return null
+  const found = await probeServer(server.url, server.sameOrigin)
+  if (found) {
     const was = slotOf(server)
-    server.type = data.type === 'on-device' ? 'on-device' : 'server'
+    server.type = found.type
     server.status = 'ok'
     // Learning the type can move it: the on-device one was filed as a server
     // until now. Keep the connection, in its own slot, if that slot is free.
@@ -219,15 +247,13 @@ export async function testServer(id: string): Promise<AveServer | null> {
       connected[was] = null
       if (!connected[now]) connected[now] = server.id
     }
-    server.app = data.app ?? 'ave'
-    server.version = data.version ?? '-'
-    server.ai = data.features?.ai === true
-  } catch {
+    server.app = found.app
+    server.version = found.version
+    server.ai = found.ai
+  } else {
     server.status = 'fail'
     server.app = null
     server.version = null
-  } finally {
-    clearTimeout(timer)
   }
   persist()
   return server
