@@ -14,7 +14,11 @@ test('one server is connected at a time, and Off connects to none', async ({ pag
 
   // Adding a second one does not take over from a working connection.
   await page.getByLabel('Add a server').fill(API)
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click()
+  await page.getByLabel('Add a server').press('Enter')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('0.1.0')).toBeVisible()
+  await expect(other).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Add server' }).click()
   await expect(page.getByText(/Not connected, answers/)).toBeVisible()
   await expect(origin).toBeChecked()
 
@@ -48,6 +52,10 @@ test('one server is connected at a time, and Off connects to none', async ({ pag
 
   // Removing the connected one turns the connection off rather than switching.
   await page.getByRole('button', { name: 'Remove' }).first().click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(origin).toBeChecked()
+  await page.getByRole('button', { name: 'Remove' }).first().click()
+  await dialog.getByRole('button', { name: 'Remove server' }).click()
   await expect(off).toBeChecked()
   await expect(other).not.toBeChecked()
 })

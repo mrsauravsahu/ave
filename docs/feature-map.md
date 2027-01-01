@@ -211,6 +211,8 @@ Long footage to short vertical videos. `TODO:` = not fully implemented yet (open
 ### Phone app (PWA)
 - Every download works installed
 - One server and one on-device server connected at a time, each picked by radio in Settings; the type comes from /health; Off disconnects that kind
+- Adding a server tests it first and shows its address, version, type and AI features; it is added only on confirm
+- Removing a server asks first
 - Full screen button for a plain browser tab (not shown in an installed app)
 - Suggests adding ave to the home screen on a phone or tablet browser, until dismissed
 - Phone editor in the style of Edits: Export and quality chip in the header, undo/redo in the transport row, filmstrip clips with a yellow selection

@@ -26,9 +26,13 @@
     addServer,
     removeServer,
     testServer,
+    probeServer,
     normalizeUrl,
     initServers,
+    type AveServer,
+    type ServerDetails,
   } from '$lib/servers.svelte'
+  import ServerConfirmDialog from '$lib/ServerConfirmDialog.svelte'
   import { useConnection } from '$lib/connection.svelte'
   import { canKeepProxies, dropAllProxies, keptBytes } from '$lib/device-proxies'
   import { deviceOrigin, getDeviceInfo, setDeviceOrigin, type DeviceInfo } from '$lib/api'
@@ -36,35 +40,43 @@
   const connection = useConnection()
 
   let input = $state('')
-  let adding = $state(false)
+  let testing = $state(false)
   let error = $state('')
+  /** A server that answered and waits for a yes before it is added. */
+  let found = $state<ServerDetails | null>(null)
 
   // The layout kicks this off too; calling again is a no-op after the first run.
   initServers()
 
-  async function add() {
+  async function test() {
+    if (testing) return
     error = ''
     const url = normalizeUrl(input)
     if (!url) {
       error = 'Enter a server address.'
       return
     }
-    const added = addServer(url)
-    if (!added) {
-      error = 'That address is not valid.'
+    const known = servers.find((s) => s.url === url)
+    if (known) {
+      error = 'That server is already in the list.'
+      testServer(known.id)
       return
     }
+    testing = true
+    found = await probeServer(url)
+    testing = false
+    if (!found) error = `No answer from ${url}. Check that the server is running and that this device can reach it.`
+  }
+
+  function add() {
+    if (!found) return
+    const server = addServer(found)
+    found = null
     input = ''
-    adding = true
-    // The tested one, not `added`: a new server's state lives on the proxy in
-    // the list, and the object addServer returned never changes.
-    const server = await testServer(added.id)
-    adding = false
-    if (!server) return
-    // Use it when it answers and nothing working is connected; a working
-    // connection is only ever changed by the radio.
+    // Use it when nothing working is connected; a working connection is only
+    // ever changed by the radio.
     const sameKind = server.type === 'on-device' ? activeDevice() : activeServer()
-    if (server.status === 'ok' && sameKind?.status !== 'ok') connectServer(server.id)
+    if (sameKind?.status !== 'ok') connectServer(server.id)
   }
 
   let newAccount = $state('')
@@ -87,7 +99,16 @@
     }
   }
 
-  function drop(id: string) {
+  /** The server whose removal waits for a yes. */
+  let removing = $state<AveServer | null>(null)
+  const removingConnected = $derived(
+    !!removing && (removing.id === activeServer()?.id || removing.id === activeDevice()?.id),
+  )
+
+  function remove() {
+    if (!removing) return
+    const { id } = removing
+    removing = null
     removeServer(id)
   }
 
@@ -202,7 +223,7 @@
               variant="ghost"
               size="xs"
               class="text-destructive"
-              onclick={() => drop(server.id)}
+              onclick={() => (removing = server)}
               title="Remove server"
             >
               <Trash2 size={12} /> Remove
@@ -266,12 +287,12 @@
             inputmode="url"
             placeholder="192.168.200.229:3000"
             bind:value={input}
-            onkeydown={(e) => e.key === 'Enter' && add()}
+            onkeydown={(e) => e.key === 'Enter' && test()}
           />
         </label>
-        <Button onclick={add} disabled={adding}>
-          {#if adding}<Spinner class="size-3.5" />{:else}<Plus size={14} />{/if}
-          Add
+        <Button onclick={test} disabled={testing}>
+          {#if testing}<Spinner class="size-3.5" />{:else}<Plug size={12} />{/if}
+          Test
         </Button>
       </div>
       {#if error}
@@ -441,3 +462,29 @@
     </Card.Content>
   </Card.Root>
 </section>
+
+{#if found}
+  <ServerConfirmDialog
+    title="Add this server?"
+    server={found}
+    confirmLabel="Add server"
+    onconfirm={add}
+    oncancel={() => (found = null)}
+  />
+{/if}
+
+{#if removing}
+  <ServerConfirmDialog
+    title="Remove this server?"
+    description={
+      removingConnected
+        ? 'You are connected to it, so ave will disconnect. Nothing on the server itself is deleted.'
+        : 'It is taken off the list in this browser. Nothing on the server itself is deleted.'
+    }
+    server={removing}
+    confirmLabel="Remove server"
+    destructive
+    onconfirm={remove}
+    oncancel={() => (removing = null)}
+  />
+{/if}

@@ -11,9 +11,11 @@
     addServer,
     connectServer,
     normalizeUrl,
-    removeServer,
+    probeServer,
     testServer,
+    type ServerDetails,
   } from '$lib/servers.svelte'
+  import ServerConfirmDialog from '$lib/ServerConfirmDialog.svelte'
 
   /**
    * What every screen but Settings shows while no ave server answers: nothing
@@ -27,10 +29,13 @@
   const lost = $derived(current && !current.sameOrigin ? current : null)
 
   let input = $state('')
-  let busy = $state<'connect' | 'retry' | null>(null)
+  let busy = $state<'test' | 'retry' | null>(null)
   let error = $state('')
+  /** A server that answered and waits for a yes before it is added. */
+  let found = $state<ServerDetails | null>(null)
+  const listed = $derived(servers.some((s) => s.url === found?.url))
 
-  async function connect(e: SubmitEvent) {
+  async function test(e: SubmitEvent) {
     e.preventDefault()
     error = ''
     const url = normalizeUrl(input)
@@ -38,26 +43,25 @@
       error = 'Enter your server’s address.'
       return
     }
-    const known = servers.some((s) => s.url === url)
-    const added = addServer(url)
-    if (!added) {
-      error = 'That address is not valid.'
-      return
-    }
-    busy = 'connect'
-    const server = await testServer(added.id)
+    busy = 'test'
+    const server = await probeServer(url)
     busy = null
-    if (server?.status !== 'ok') {
-      if (!known) removeServer(added.id)
+    if (!server) {
       error = `No answer from ${url}. Check that the server is running and that this device can reach it.`
     } else if (server.type === 'on-device') {
       error =
         'That server only offers this phone’s camera files. Enter the address of the machine that does the editing.'
-    } else if (server.id === activeServer()?.id) {
-      window.location.reload()
     } else {
-      connectServer(server.id)
+      found = server
     }
+  }
+
+  function connect() {
+    if (!found) return
+    const server = addServer(found)
+    found = null
+    if (server.id === activeServer()?.id) window.location.reload()
+    else connectServer(server.id)
   }
 
   async function retry() {
@@ -92,7 +96,7 @@
     </p>
   </div>
 
-  <form class="flex w-full flex-col gap-2" onsubmit={connect}>
+  <form class="flex w-full flex-col gap-2" onsubmit={test}>
     <label class="flex flex-col gap-1 text-left">
       <span class="text-xs">Server address</span>
       <Input
@@ -106,8 +110,8 @@
       />
     </label>
     <Button type="submit" class="h-11 w-full" disabled={!!busy}>
-      {#if busy === 'connect'}<Spinner class="size-3.5" />{/if}
-      Connect
+      {#if busy === 'test'}<Spinner class="size-3.5" />{/if}
+      Test
     </Button>
   </form>
 
@@ -127,3 +131,13 @@
     <Button variant="link" href="/settings">Saved servers in Settings</Button>
   </div>
 </section>
+
+{#if found}
+  <ServerConfirmDialog
+    title={listed ? 'Connect to this server?' : 'Add this server?'}
+    server={found}
+    confirmLabel={listed ? 'Connect' : 'Add and connect'}
+    onconfirm={connect}
+    oncancel={() => (found = null)}
+  />
+{/if}
