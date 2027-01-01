@@ -13,6 +13,8 @@ Rules for anyone changing ave, people and AI agents alike.
 
 ## Process and agents
 
+- Make every change on a new branch in the main checkout, never directly on
+  `main` and not in a separate worktree, unless the user asks otherwise.
 - An AI agent may raise a pull request only when the rules in this file pass and
   its commits are meaningful: one logical change each, with a message that says
   what changed and why.
