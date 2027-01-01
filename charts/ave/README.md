@@ -8,14 +8,17 @@ its media. Keep it on a LAN or a private tunnel (Tailscale), never the public in
 
 ## Before installing
 
-1. **Image.** Build it from the ave directory, on the architecture of the node it will run on, then
-   push it to a registry your cluster can pull from, or load it straight onto the node:
+1. **Image and chart.** The `Publish server` workflow puts both on GHCR (see
+   [Releasing](#releasing)). The image is built for arm64 only. It contains FFmpeg and MLT, so a
+   public package brings GPL/LGPL obligations; a private one needs a pull secret, set in
+   `imagePullSecrets`.
+
+   For another architecture, or without a registry, build it from the ave directory on the node
+   that will run it:
 
    ```bash
-   docker build --platform linux/arm64 -f src/server/Dockerfile -t <registry>/ave:0.1.0 .
+   docker build -f src/server/Dockerfile -t ghcr.io/mrsauravsahu/ave:0.1.0 .
    ```
-
-   The image contains FFmpeg and MLT, so publishing it brings GPL/LGPL obligations.
 2. **PVC.** An existing claim with a `data` dir owned by uid 1000 and a `mongo` dir owned by uid 999.
 3. **Secret**, in the same namespace. Hex, because the password goes into a URL:
 
@@ -87,13 +90,10 @@ ave:
 ## Releasing
 
 Bump `version` in `Chart.yaml` for any chart change, and `appVersion` when there is a new image
-(it is the default image tag). Then, from the ave directory:
+(it is the default image tag). Merging that to `main` runs the `Publish server` workflow, which
+builds the image and pushes it and the chart to GHCR. It can also be run by hand from the Actions
+tab. Publishing the same `appVersion` again replaces the image, but a node that already has it
+keeps its copy.
 
-```bash
-helm lint charts/ave --set ave.pvc=x
-helm package charts/ave -d /tmp
-helm push /tmp/ave-<version>.tgz oci://ghcr.io/mrsauravsahu/charts
-```
-
-`helm push` needs `helm registry login ghcr.io` with a token that has `write:packages`. A new GHCR
-package is private: make it public in its settings, or log in wherever you install from.
+A new GHCR package can start out private: make it public in its settings, or log in wherever you
+install from.
