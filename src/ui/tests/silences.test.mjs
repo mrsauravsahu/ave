@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clipSilences, cutSilences } from './silences.ts'
+import { clipSilences, cutSilences } from '../src/lib/silences.ts'
 
 const w = (startTime, endTime) => ({ startTime, endTime })
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 0.04, `${msg ?? ''} ${a} vs ${b}`)

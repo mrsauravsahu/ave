@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clearClipGrades, gradedClips, mapLayerGrades, withLayerGrade } from './layer-grade.ts'
-import { withLayerGrade as onServer } from '../../../server/lib/layer-grade.js'
+import { clearClipGrades, gradedClips, mapLayerGrades, withLayerGrade } from '../src/lib/layer-grade.ts'
+import { withLayerGrade as onServer } from '../../server/lib/layer-grade.js'
 
 const lut = { type: 'lut', lut: 'basics/warm.cube' }
 const color = { type: 'color', exposure: 20 }

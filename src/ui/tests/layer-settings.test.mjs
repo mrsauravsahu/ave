@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { copySetting, settingTargets } from './layer-settings.ts'
+import { copySetting, settingTargets } from '../src/lib/layer-settings.ts'
 
 const FULL = { x: 0, y: 0, width: 100, height: 100 }
 const layoutOf = (c) => c.layout ?? FULL

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { outlineAt, pathInBox } from './cutout.ts'
+import { outlineAt, pathInBox } from '../src/lib/cutout.ts'
 
 const outline = [
   [

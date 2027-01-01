@@ -10,7 +10,7 @@ import {
   replaceText,
   movedKeys,
   timelineSrt,
-} from './srt-edit.ts'
+} from '../src/lib/srt-edit.ts'
 
 const DOC = buildSrt(
   ['You', 'use', 'gen', 'ai,', 'then', 'Genii', '100', 'generation'].map((text, i) => ({

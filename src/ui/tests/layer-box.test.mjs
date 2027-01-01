@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fitBoxToAspect, cropBoxLayout, scaleBox } from './layer-box.ts'
+import { fitBoxToAspect, cropBoxLayout, scaleBox } from '../src/lib/layer-box.ts'
 
 const px = (l, band) => (l.width / l.height) * band // a box's own width over height
 const BAND = 9 / 16

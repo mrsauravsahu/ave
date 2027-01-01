@@ -480,7 +480,7 @@ Cutting on the timeline: every element type (clip, layer, reference, text, subti
 - **Problem:** only right-click closes a gap; nothing on touch or keyboard.
 - **Done:** Remove all gaps, on the layer's panel and the tool rail
   (`docs/functional/timeline-editor/editor.md`). A single gap still takes a right-click.
-- **Gate:** `src/ui/src/lib/gaps.test.mjs`, `.tests/gaps.spec.mjs`.
+- **Gate:** `src/ui/tests/gaps.test.mjs`, `.tests/gaps.spec.mjs`.
 
 ## 4.10 Controls act on what they show (P3) [A14, A15]
 - **Problem:** "Subs" shows on layer clips where it does nothing; mute reads
@@ -586,7 +586,7 @@ Cutting on the timeline: every element type (clip, layer, reference, text, subti
 - **Ask:** cut every silence out of a video layer, from the word timings of its
   subtitles (asking for subtitles first), and move the silences to a layer above.
 - **Done:** see "Cut out silences" in `docs/functional/timeline-editor/editor.md`.
-- **Gate:** `src/ui/src/lib/silences.test.mjs` and `.tests/silences.spec.mjs` (the cut, a
+- **Gate:** `src/ui/tests/silences.test.mjs` and `.tests/silences.spec.mjs` (the cut, a
   render with no black frame, the subtitles gate, undo).
 - Remove all gaps (4.9) then closes what it leaves.
 
@@ -671,7 +671,7 @@ Cutting on the timeline: every element type (clip, layer, reference, text, subti
   leave bars inside the container and now fills it. A saved scale or position is
   kept until "Fill the container" or Reset.
 - **Gate:** `.tests/content-container.spec.mjs` (renders and preview),
-  `src/ui/src/lib/clip-zoom.test.mjs` (the preview and the render use one window) and
+  `src/ui/tests/clip-zoom.test.mjs` (the preview and the render use one window) and
   `src/server/routes/editor.test.js`.
 
 ## 4.30 Zoom that moves over time (P2) [new]
@@ -829,7 +829,7 @@ the repo is written to make a font work.
 - **Done:** S1's panel, Edit transcript (`src/ui/src/lib/SrtEditor.svelte`, `srt-edit.ts`); the
   project page's Edit subtitles uses the same editor. See
   `docs/functional/timeline-editor/editor.md`.
-- **Gate:** `src/ui/src/lib/srt-edit.test.mjs`.
+- **Gate:** `src/ui/tests/srt-edit.test.mjs`.
 - **Not yet:** other saved edits' changes to a word are not carried over when its time is
   moved here, only the open edit's.
 

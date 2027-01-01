@@ -8,10 +8,10 @@ Conventions and traps, learned the hard way.
   `/api`. `src/ui/build/` is the built UI (`cd src/ui && npm run build`); the installed PWA
   is GitHub Pages and changes on `npm run publish` (force-pushes gh-pages to
   mrsauravsahu/ave; ask first), which `.github/workflows/publish-ui.yml` also
-  runs for every push to main that touches `src/ui/`.
+  runs for every push to main that touches the paths it lists (what the build uses).
 - **Storybook**: `cd src/ui && npm run storybook` (:6006); `npm run build-storybook`
   writes the gitignored `src/ui/storybook-static/`. Stories live in
-  `src/ui/src/lib/stories/`, one `*.stories.ts` plus a small `*Demo.svelte` wrapper
+  `src/ui/stories/`, one `*.stories.ts` plus a small `*Demo.svelte` wrapper
   that holds state, for the reusable components the owner has reviewed so far:
   `Sheet` (the Transform-style tool sheet) and `TextStyleSheet`. Storybook 10,
   pinned: 11 needs SvelteKit 3.

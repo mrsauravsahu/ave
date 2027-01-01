@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { panBy, pictureWindow, zoomOf, FULL_PICTURE } from './clip-zoom.ts'
-import * as server from '../../../server/lib/clip-zoom.js'
+import { panBy, pictureWindow, zoomOf, FULL_PICTURE } from '../src/lib/clip-zoom.ts'
+import * as server from '../../server/lib/clip-zoom.js'
 
 const shape = (w, pic) => (w.width * pic) / w.height
 

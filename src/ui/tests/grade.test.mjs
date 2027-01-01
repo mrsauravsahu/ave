@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as ui from './grade.ts'
-import * as server from '../../../server/lib/grade.js'
+import * as ui from '../src/lib/grade.ts'
+import * as server from '../../server/lib/grade.js'
 
 test('the preview and the render compute the same grade', () => {
   assert.deepEqual([...ui.COLOR_KEYS], server.COLOR_KEYS)
