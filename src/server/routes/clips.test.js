@@ -73,3 +73,9 @@ test('the file name finds the pool clip once it is ingested', async () => {
   assert.equal((await (await fetch(`${base}/DJI_1`)).json()).name, ID)
   assert.equal(await (await fetch(`${base}/DJI_1/content`)).text(), 'pool')
 })
+
+test('the listing sorts before it pages', async () => {
+  const { files, total } = await list('?sort=size&order=asc&limit=1')
+  assert.equal(total, 3)
+  assert.equal(files[0].name, ID)
+})

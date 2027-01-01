@@ -32,6 +32,7 @@ import {
   startEdit,
 } from '../lib/clip-edits.js'
 import { inboxMaster, listInbox, pairState } from '../lib/ingest.js'
+import { sortClips } from '../lib/clip-sort.js'
 import { sendPoster } from '../lib/posters.js'
 import {
   clipsMissingSubtitles,
@@ -165,7 +166,7 @@ function mediaPath(key) {
   return pair ? inboxMaster(pair) : null
 }
 
-// GET /api/library/clips — the pool and what waits in the ingestion drop, newest first
+// GET /api/library/clips — the pool and what waits in the ingestion drop, newest first unless ?sort and ?order say otherwise
 router.get('/', (req, res) => {
   const offset = Math.max(0, parseInt(req.query.offset) || 0)
   const limit = Math.max(1, Math.min(200, parseInt(req.query.limit) || 50))
@@ -184,7 +185,9 @@ router.get('/', (req, res) => {
     .filter((c) => !q || c.name.toLowerCase().includes(q) || (c.originalName ?? '').toLowerCase().includes(q))
     // clip-categories: ?category=<name> (primary or secondary), or "none"
     .filter((c) => matchesCategory(c.category, String(req.query.category ?? '')))
-    .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
+
+  // Sorted before paging, so the order holds across the whole pool.
+  sortClips(all, req.query)
 
   res.json({ files: all.slice(offset, offset + limit), total: all.length })
 })
