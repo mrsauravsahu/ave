@@ -224,8 +224,6 @@ void main() {
     const uScale = gl.getUniformLocation(prog, 'uScale')
     const uOff = gl.getUniformLocation(prog, 'uOff')
     let direct = true
-    let texW = 0,
-      texH = 0
     function setCrop() {
       if (direct) (gl!.uniform2f(uScale, sw / srcW, sh / srcH), gl!.uniform2f(uOff, sx / srcW, sy / srcH))
       else (gl!.uniform2f(uScale, 1, 1), gl!.uniform2f(uOff, 0, 0))
@@ -250,17 +248,13 @@ void main() {
         if (direct) {
           try {
             // One copy per frame, straight from the decoder's frame to the GPU.
-            if (texW !== srcW || texH !== srcH) {
-              gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, videoEl)
-              texW = srcW
-              texH = srcH
-            } else {
-              gl!.texSubImage2D(gl!.TEXTURE_2D, 0, 0, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, videoEl)
-            }
+            // texImage2D every time: a video that is still reloading can leave a
+            // first upload empty without an error, and texSubImage2D then fails
+            // on every later frame, so the preview stays black.
+            gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, videoEl)
           } catch (err) {
             console.warn('LutCanvas: direct video upload failed, using a 2D canvas', err)
             direct = false
-            texW = texH = 0
           }
         }
         if (!direct) {
@@ -310,8 +304,12 @@ void main() {
     }
     schedule()
     draw()
+    // The first upload of a paused video that has only just loaded can come out
+    // empty, and no new frame follows to paint over it.
+    const settle = [100, 300, 1000].map((ms) => setTimeout(draw, ms))
 
     return () => {
+      settle.forEach(clearTimeout)
       showLut = null
       stopped = true
       cancelFrame()
