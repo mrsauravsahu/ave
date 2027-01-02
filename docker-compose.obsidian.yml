@@ -1,0 +1,20 @@
+# Throw-away Obsidian to browse ./docs as a vault.
+#   up:    npm run docs:obsidian  (starts it and opens http://localhost:3001)
+#   then:  "Open folder as vault"  ->  /vault
+#   clean: docker compose -f docker-compose.obsidian.yml down -v
+# No bind-mounted config and no restart policy: `down -v` removes the container
+# and its anonymous /config volume, so nothing is left behind.
+services:
+  obsidian:
+    image: lscr.io/linuxserver/obsidian:latest
+    security_opt:
+      - seccomp:unconfined # Electron sandbox
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Asia/Kolkata
+    volumes:
+      - ./docs:/vault # writable: Obsidian creates docs/.obsidian, which is gitignored
+    ports:
+      - "127.0.0.1:3001:3000" # http, localhost only
+    shm_size: "1gb"

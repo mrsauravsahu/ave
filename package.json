@@ -11,6 +11,7 @@
     "build:ui": "npm --prefix src/ui ci && npm --prefix src/ui run build",
     "publish": "npm --prefix src/ui run build && npx gh-pages -d src/ui/build -r git@github.com:mrsauravsahu/ave.git -b gh-pages -t -f",
     "docs": "npx --yes @markmap/cli@1.2.2 docs/feature-map.md -o docs/feature-map.html",
+    "docs:obsidian": "docker compose -f docker-compose.obsidian.yml up -d && curl -s -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://localhost:3001 && open http://localhost:3001",
     "test": "playwright test -c .tests",
     "test:ui": "playwright test -c .tests --ui",
     "test:debug": "playwright test -c .tests --debug",
